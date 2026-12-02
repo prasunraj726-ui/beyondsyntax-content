@@ -218,6 +218,9 @@ def cmd_ig_queue(a):
 
 def cmd_ig_publish_due(a):
     from agent.instagram import queue
+    if not queue.has_due():  # don't touch Instagram (or need a token) when nothing is due
+        print("Nothing due.")
+        return
     touched = queue.publish_due(None if a.dry_run else _ig(), dry_run=a.dry_run)
     if not touched and not a.dry_run:
         print("Nothing due.")

@@ -83,6 +83,11 @@ def image_urls(entry: dict) -> list[str]:
     return [f"{base}/{p}" for p in entry["images"]]
 
 
+def has_due(now: datetime | None = None) -> bool:
+    now = now or datetime.now(TZ)
+    return any(e["status"] == "pending" and datetime.fromisoformat(e["scheduled_at"]) <= now for e in load())
+
+
 def publish_due(ig, now: datetime | None = None, dry_run: bool = False, log=print) -> list[dict]:
     """Publish every pending post whose time has passed. Returns the entries it touched."""
     now = now or datetime.now(TZ)
