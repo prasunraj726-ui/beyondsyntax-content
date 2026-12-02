@@ -1,0 +1,32 @@
+# Instagram tokens expire after 60 days. This refreshes yours on the 1st of every month
+# and saves the new one into the IG_ACCESS_TOKEN secret. Needs a GH_PAT secret
+# (fine-grained token with "Secrets: Read and write" on this repo). See INSTAGRAM_SETUP.md.
+name: Refresh Instagram token
+
+on:
+  schedule:
+    - cron: "30 21 1 * *"        # 03:00 IST on the 2nd of each month
+  workflow_dispatch: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pydantic Pillow Jinja2 python-dotenv tzdata
+      - name: Refresh and store
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::GH_PAT secret not set. Refresh the token by hand: python run.py ig refresh-token"
+            exit 0
+          fi
+          NEW=$(python run.py ig refresh-token --raw)
+          echo "::add-mask::$NEW"
+          gh secret set IG_ACCESS_TOKEN --body "$NEW" --repo "${{ github.repository }}"
+          echo "Token refreshed for another 60 days."

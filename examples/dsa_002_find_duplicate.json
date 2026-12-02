@@ -1,0 +1,231 @@
+{
+  "problem": {
+    "number": 2,
+    "pattern": "Fast & Slow Pointers",
+    "difficulty": "Medium",
+    "title": "Find the duplicate. No extra space.",
+    "slug": "find-the-duplicate",
+    "hook": "The obvious math trick gives 14. The answer is hiding in a loop.",
+    "story": "You get n+1 numbers, each between 1 and n, so at least one value repeats. It might repeat many times. Return the repeated value, without changing the list and using only constant extra memory.",
+    "rules": [
+      "don't modify nums",
+      "O(1) extra space",
+      "better than O(n²)"
+    ],
+    "function_name": "find_duplicate",
+    "example": {
+      "args": [
+        [
+          2,
+          5,
+          9,
+          6,
+          9,
+          3,
+          8,
+          9,
+          7,
+          1
+        ]
+      ],
+      "expected": 9
+    },
+    "trap": {
+      "wrong_idea": "sum(nums) − n(n+1)/2",
+      "why_tempting": "It's the classic trick for 'find the missing or extra number', and it's O(1) space.",
+      "why_fails": "It assumes 1..n all appear and the duplicate appears exactly twice. Here 4 is missing and 9 appears three times: 59 − 45 = 14.",
+      "trap_output": "14"
+    },
+    "hints": [
+      "Stop seeing a list. Read each value as an arrow: index i points to index nums[i]. Start at index 0 and keep walking.",
+      "Three indices point at the same spot, but you never reach one of them from index 0. What shape does your walk make, and which O(1)-space trick finds where it starts?"
+    ],
+    "hint_visuals": [
+      "0 → 2 → 9 → ? → ? → ? → …",
+      null
+    ],
+    "levels": [
+      "Why does the sum trick give 14?",
+      "Solve in O(n) time, O(1) space",
+      "Why must the walk start at index 0?"
+    ],
+    "real_life": {
+      "title": "A city of one-way signposts",
+      "scenario": "Every junction in a town has one signpost pointing to another junction. Start at the bus stand and keep following signs. Since there are only so many junctions, you'll end up circling a roundabout forever.",
+      "mapping": [
+        {
+          "code": "index i",
+          "life": "a junction"
+        },
+        {
+          "code": "nums[i]",
+          "life": "the signpost at that junction"
+        },
+        {
+          "code": "index 0",
+          "life": "the bus stand (no sign points to it)"
+        },
+        {
+          "code": "the cycle",
+          "life": "the roundabout you keep circling"
+        },
+        {
+          "code": "the duplicate",
+          "life": "where two roads merge into the roundabout"
+        }
+      ],
+      "where_it_is_used": [
+        "Detecting infinite loops in linked data structures",
+        "Pollard's rho algorithm for factoring integers",
+        "Finding cycles in random number generators"
+      ]
+    },
+    "concepts": [
+      {
+        "title": "Why a loop must exist",
+        "explanation": "Values are only 1 to 9, so the walk can only ever land on 9 junctions. Walk forever on a limited set and you must revisit one. Revisiting means a loop. That's the pigeonhole principle.",
+        "visual": null
+      },
+      {
+        "title": "The loop's door is the duplicate",
+        "explanation": "The loop starts at the junction two different arrows enter: one from the road in (index 2), one from inside the loop (index 7). Two indices holding the same value means that value is the duplicate.",
+        "visual": "i:     0 1 2 3 4 5 6 7 8 9\nnums:  2 5 9 6 9 3 8 9 7 1\n\nwalk:  0 → 2 → 9 → 1 → 5 → 3\n       → 6 → 8 → 7 → 9 ↺"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Tortoise and hare meet",
+        "explanation": "Slow moves 1 step, fast moves 2. On a circular track the faster runner always catches up. Here they meet at index 8 after 7 moves.",
+        "trace": "slow = nums[slow]\nfast = nums[nums[fast]]\n\nmeet at index 8"
+      },
+      {
+        "title": "Find the door",
+        "explanation": "Put one pointer back at index 0 and move both one step at a time. They meet exactly at the loop's door.",
+        "trace": "from 0:  0 → 2 → 9\nfrom 8:  8 → 7 → 9\n\nboth reach 9 in 2 steps ✓"
+      },
+      {
+        "title": "Why step 2 works",
+        "explanation": "When they met, fast had walked twice as far as slow. That extra distance is whole laps of the loop. So 'start → door' and 'meeting point → door' take the same number of steps.",
+        "trace": null
+      }
+    ],
+    "key_insight": "When values point to indices, the array is a linked list. A duplicate means a loop.",
+    "solution_code": "def find_duplicate(nums):\n    slow = fast = 0\n    while True:                  # phase 1: meet\n        slow = nums[slow]\n        fast = nums[nums[fast]]\n        if slow == fast:\n            break\n    slow = 0                     # phase 2: find the door\n    while slow != fast:\n        slow = nums[slow]\n        fast = nums[fast]\n    return slow",
+    "time_complexity": "O(n)",
+    "space_complexity": "O(1)",
+    "complexity_why": "Each phase walks at most a few laps of a loop no longer than n. Only two pointer variables are stored.",
+    "tests": [
+      {
+        "args": [
+          [
+            2,
+            5,
+            9,
+            6,
+            9,
+            3,
+            8,
+            9,
+            7,
+            1
+          ]
+        ],
+        "expected": 9
+      },
+      {
+        "args": [
+          [
+            1,
+            3,
+            4,
+            2,
+            2
+          ]
+        ],
+        "expected": 2
+      },
+      {
+        "args": [
+          [
+            3,
+            1,
+            3,
+            4,
+            2
+          ]
+        ],
+        "expected": 3
+      },
+      {
+        "args": [
+          [
+            1,
+            1
+          ]
+        ],
+        "expected": 1
+      },
+      {
+        "args": [
+          [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        ],
+        "expected": 2
+      },
+      {
+        "args": [
+          [
+            1,
+            4,
+            4,
+            2,
+            4
+          ]
+        ],
+        "expected": 4
+      }
+    ],
+    "related": [
+      "Detect where a linked list's cycle begins",
+      "Check if a number is 'happy'",
+      "Find the cycle in a functional graph"
+    ],
+    "followups": [
+      {
+        "question": "What if you're allowed to modify the array?",
+        "answer": "Mark visited indices by negating nums[abs(x)]. The first already-negative spot is the duplicate. O(n) time, O(1) space."
+      },
+      {
+        "question": "Can binary search solve it?",
+        "answer": "Yes: binary search on the value, counting numbers ≤ mid. O(n log n) time, O(1) space."
+      }
+    ],
+    "level_answers": [
+      "Sum trick assumes exactly one extra copy and nothing missing; here 4 is missing and 9 appears 3 times.",
+      "Floyd's cycle detection on i → nums[i]: O(n) time, O(1) space.",
+      "Values are 1..n so nothing points to index 0; it's outside the cycle, so the walk enters the cycle at the duplicate."
+    ],
+    "bit_says": {
+      "cover": "Think you can crack this?",
+      "problem": "Careful, there's a trap!",
+      "hint1": "Psst... look again!",
+      "hint2": "You're so close!",
+      "levels": "Drop your answer below!",
+      "w_cover": "Let's crack it together!",
+      "trap": "Most people fall here!",
+      "real_life": "You've seen this before!",
+      "concept": "Here's the big idea",
+      "step": "Follow along with me",
+      "code": "Just 12 lines!",
+      "complexity": "Save this one!",
+      "connections": "It's everywhere!",
+      "solved": "You all rock!"
+    }
+  },
+  "status": "awaiting_approval"
+}

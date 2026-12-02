@@ -1,0 +1,7 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+output/
+prompts/
+# publish/ and data/ ARE committed: GitHub serves the images to Instagram and keeps the queue

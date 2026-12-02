@@ -1,0 +1,37 @@
+{
+  "challenge": {
+    "images": [
+      "1_challenge/slide_01.jpg",
+      "1_challenge/slide_02.jpg",
+      "1_challenge/slide_03.jpg",
+      "1_challenge/slide_04.jpg",
+      "1_challenge/slide_05.jpg"
+    ],
+    "caption": "DSA Challenge #002 · Medium · Fast & Slow Pointers 🧩\n\nThe obvious math trick gives 14. The answer is hiding in a loop.\n\nYou get n+1 numbers, each between 1 and n, so at least one value repeats. It might repeat many times. Return the repeated value, without changing the list and using only constant extra memory.\n\nSwipe for 2 hints 👉\n\n💬 Pick your level and answer in the comments:\n1️⃣ Why does the sum trick give 14?\n2️⃣ Solve in O(n) time, O(1) space\n3️⃣ Why must the walk start at index 0?\n\n🏆 First full solve gets a shout-out on the walkthrough post. Clearest explanation picks the next challenge.\n\n#dsa #leetcode #codinginterview #algorithms #fastslowpointers #datastructures #placementprep #beyondsyntax"
+  },
+  "walkthrough_1": {
+    "images": [
+      "2_walkthrough_1/slide_01.jpg",
+      "2_walkthrough_1/slide_02.jpg",
+      "2_walkthrough_1/slide_03.jpg",
+      "2_walkthrough_1/slide_04.jpg",
+      "2_walkthrough_1/slide_05.jpg",
+      "2_walkthrough_1/slide_06.jpg",
+      "2_walkthrough_1/slide_07.jpg",
+      "2_walkthrough_1/slide_08.jpg",
+      "2_walkthrough_1/slide_09.jpg"
+    ],
+    "caption": "Challenge #002, fully explained 🧠 (Part 1 of 2)\n\nThe trap: sum(nums) − n(n+1)/2. It assumes 1..n all appear and the duplicate appears exactly twice. Here 4 is missing and 9 appears three times: 59 − 45 = 14.\n\nSwipe to see it in real life, the core concepts and a step-by-step trace.\n\n💡 When values point to indices, the array is a linked list. A duplicate means a loop.\n\nPart 2 (the code + interview follow-ups) is the next post.\n💾 Save this for your interview prep.\n\n#dsa #leetcode #codinginterview #algorithms #fastslowpointers #datastructures #placementprep #beyondsyntax"
+  },
+  "walkthrough_2": {
+    "images": [
+      "3_walkthrough_2/slide_01.jpg",
+      "3_walkthrough_2/slide_02.jpg",
+      "3_walkthrough_2/slide_03.jpg",
+      "3_walkthrough_2/slide_04.jpg",
+      "3_walkthrough_2/slide_05.jpg",
+      "3_walkthrough_2/slide_06.jpg"
+    ],
+    "caption": "Challenge #002, Part 2: let's code it 💻\n\nO(n) time · O(1) space. Each phase walks at most a few laps of a loop no longer than n. Only two pointer variables are stored.\n\nSame pattern, other problems:\n→ Detect where a linked list's cycle begins\n→ Check if a number is 'happy'\n→ Find the cycle in a functional graph\n\nPlus: what interviewers ask next, and this round's winners 🏆\n\n💾 Save this. Part 1 (the concepts) is the post before this.\n\n#dsa #leetcode #codinginterview #algorithms #fastslowpointers #datastructures #placementprep #beyondsyntax"
+  }
+}

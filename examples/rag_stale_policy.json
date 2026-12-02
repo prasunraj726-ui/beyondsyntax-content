@@ -1,0 +1,339 @@
+{
+  "lesson_version": 1,
+  "created_at": "2026-11-20T00:00:00+00:00",
+  "status": "awaiting_approval",
+  "approved_by": null,
+  "canonical": {
+    "topic": "Why your RAG chatbot answers with outdated policies",
+    "track": "ai_engineering",
+    "series": "Can You Think Like an AI Engineer?",
+    "title": "Your RAG Chatbot Quotes Last Year's Policy. Why?",
+    "slug": "rag-chatbot-outdated-policy",
+    "hook_failure": "An HR chatbot built on RAG tells an employee they get 12 days of paid leave. The policy changed to 18 days in April. The new PDF is in the shared drive. So why does the bot keep quoting the old one?",
+    "learning_promise": "You will be able to trace a wrong RAG answer back to retrieval, indexing or generation, and add a freshness check that stops superseded documents from being used.",
+    "prerequisites": [
+      "What RAG is: retrieve documents, then generate an answer from them",
+      "Basic Python"
+    ],
+    "concept_tags": [
+      "rag",
+      "retrieval-freshness",
+      "document-indexing",
+      "metadata-filtering",
+      "debugging-llm-apps"
+    ],
+    "prediction": {
+      "prompt": "Your chatbot keeps answering with outdated company policies. What would you investigate first?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Fine-tune the model on more examples",
+          "is_correct": false,
+          "feedback": "Fine-tuning changes how the model writes, not which documents it reads. If the old policy is being retrieved, a fine-tuned model will still answer from it, and you now have a costlier system to update every time a policy changes."
+        },
+        {
+          "id": "B",
+          "text": "Check retrieval freshness and document indexing",
+          "is_correct": true,
+          "feedback": "Right first move. In RAG the model can only be as current as what you retrieve. Look at which document versions were returned, their effective dates, and whether the new file was ever indexed."
+        },
+        {
+          "id": "C",
+          "text": "Increase the temperature",
+          "is_correct": false,
+          "feedback": "Temperature controls randomness in wording. It does not add knowledge. A higher temperature can make answers less grounded, not more current."
+        }
+      ],
+      "explanation": "When a RAG answer is out of date, inspect what was retrieved before changing the model."
+    },
+    "clues": [
+      "The model never 'knows' your policy. It only sees the chunks your retriever hands it at question time.",
+      "Both the 2024 and 2026 policy PDFs are in the vector index, and they are almost word-for-word identical except for one number."
+    ],
+    "reveal": "B is the best first investigation. Log the retrieved chunks for the failing question and check their document IDs and effective dates. Common causes: the new PDF was never re-indexed, both versions are indexed and the old one ranks equally or higher, or a cache is serving an old answer. Also check whether the model ignored correct evidence. The symptom alone does not prove which of these it is, so look at the retrieval trace first.",
+    "key_principle": "A RAG system is only as current as what it retrieves: treat document freshness as a retrieval requirement, not a model problem.",
+    "sections": [
+      {
+        "heading": "Why does a RAG chatbot give outdated answers?",
+        "body": "A RAG system answers in two steps: it retrieves chunks from your document index, then the language model writes an answer grounded in those chunks. If the retrieved chunks are stale, the answer will be stale, however good the model is.\n\nOutdated answers usually come from the data pipeline, not the model: new files that were never indexed, old versions that were never removed, or similarity search that cannot tell two near-identical documents apart."
+      },
+      {
+        "heading": "How do I find out whether retrieval or generation is the problem?",
+        "body": "Log a retrieval trace for the failing question: the query, the top chunks, their source document IDs, versions and scores. If the old policy is in the top results, it is a retrieval or indexing problem. If the new policy was retrieved but the answer still quotes the old number, it is a generation or prompt problem, for example the model leaning on an older chunk that appeared first.\n\nThis one check usually halves the search space."
+      },
+      {
+        "heading": "Why can't similarity search tell old and new policies apart?",
+        "body": "Embeddings capture meaning. Two versions of a policy mean almost the same thing, so they land very close together in vector space. A query like 'how many days of paid leave' is equally similar to both. Nothing in the similarity score says which one is in force today.\n\nVersion and validity are facts about the document, so they belong in metadata, where you can filter on them exactly."
+      },
+      {
+        "heading": "How do I stop superseded documents from being retrieved?",
+        "body": "Store metadata with every chunk: document ID, version, effective date and a superseded_by field. At query time, filter to documents that are in effect today and not superseded, then rank by similarity. When a new version is published, re-index it and mark the old version as superseded in the same job.\n\nAdd a regression test: a fixed question whose correct answer depends on the latest version."
+      }
+    ],
+    "misconceptions": [
+      {
+        "misconception": "If the answer is wrong, the model needs fine-tuning.",
+        "correction": "In RAG, most factual errors trace back to what was retrieved. Fine-tuning is for style and task behaviour, not for keeping facts current."
+      },
+      {
+        "misconception": "Uploading the new document is enough.",
+        "correction": "It must be chunked, embedded and indexed, and the old version must be filtered out or removed. Otherwise both compete at query time."
+      },
+      {
+        "misconception": "A better embedding model will pick the newer document.",
+        "correction": "Near-identical texts stay near-identical in any embedding space. Freshness is a metadata filter, not a similarity problem."
+      }
+    ],
+    "code_example": {
+      "language": "python",
+      "code": "from datetime import date\n\ndocs = [\n    {\"id\": \"leave-policy-v1\", \"text\": \"Employees get 12 days of paid leave per year\",\n     \"effective\": date(2024, 1, 1), \"superseded_by\": \"leave-policy-v2\"},\n    {\"id\": \"leave-policy-v2\", \"text\": \"Employees get 18 days of paid leave per year\",\n     \"effective\": date(2026, 4, 1), \"superseded_by\": None},\n]\n\ndef score(query, text):\n    return len(set(query.lower().split()) & set(text.lower().split()))\n\ndef retrieve(query, docs, today, current_only=True):\n    pool = [d for d in docs if not current_only\n            or (d[\"effective\"] <= today and d[\"superseded_by\"] is None)]\n    return max(pool, key=lambda d: score(query, d[\"text\"]))\n\nq = \"how many days of paid leave per year\"\ntoday = date(2026, 11, 20)\nprint(\"naive  :\", retrieve(q, docs, today, current_only=False)[\"id\"])\nprint(\"current:\", retrieve(q, docs, today)[\"id\"])\n",
+      "explanation": "A toy retriever with two versions of the same policy. Naive retrieval cannot tell them apart and returns the first one it finds: the old version. Filtering on effective date and superseded_by before ranking returns the current policy.",
+      "run_instructions": "Save as freshness.py and run `python freshness.py` (Python 3.8+, no dependencies). Expected output: 'naive  : leave-policy-v1' then 'current: leave-policy-v2'."
+    },
+    "challenge": {
+      "title": "Find the stale source",
+      "task": "Your bot says the laptop reimbursement limit is ₹50,000. The current policy says ₹70,000. You get this retrieval trace. Identify the stale source, propose a fix, and write a regression check.",
+      "starter": "query: laptop reimbursement limit\n1. it-policy-2025.pdf  chunk 4  score 0.91  effective 2025-01-01\n2. it-policy-2026.pdf  chunk 4  score 0.90  effective 2026-07-01\n3. faq-old.html        chunk 2  score 0.84  effective (none)",
+      "solution": "it-policy-2025.pdf is superseded by it-policy-2026.pdf but still ranks first because the texts are nearly identical. faq-old.html has no effective date, so it can never be checked for freshness. Fix: add superseded_by to the 2025 document, filter to current documents before ranking, and require an effective date at ingestion (or quarantine documents without one).",
+      "regression_check": "Add an evaluation case: query 'laptop reimbursement limit' must retrieve only it-policy-2026.pdf and the answer must contain ₹70,000. Run it in CI whenever the index is rebuilt."
+    },
+    "quiz": [
+      {
+        "prompt": "The retrieval trace shows the new policy ranked first, but the answer still quotes the old number. Where do you look next?",
+        "options": [
+          {
+            "id": "A",
+            "text": "Re-index the documents",
+            "is_correct": false,
+            "feedback": "Retrieval already returned the new policy, so indexing is not the bottleneck here."
+          },
+          {
+            "id": "B",
+            "text": "The prompt and the other chunks passed to the model",
+            "is_correct": true,
+            "feedback": "Yes. If old chunks are also in the context, or the prompt doesn't tell the model how to resolve conflicts, generation can still pick the wrong one."
+          },
+          {
+            "id": "C",
+            "text": "Switch to a bigger embedding model",
+            "is_correct": false,
+            "feedback": "Embeddings affect retrieval, which is already working in this case."
+          }
+        ],
+        "explanation": "Separate retrieval failures from generation failures before changing anything."
+      },
+      {
+        "prompt": "Which field lets you reliably exclude an old policy that is still in the index?",
+        "options": [
+          {
+            "id": "A",
+            "text": "The chunk's similarity score",
+            "is_correct": false,
+            "feedback": "Scores rank relevance, not validity. Old and new versions score almost the same."
+          },
+          {
+            "id": "B",
+            "text": "A superseded_by or effective-date field",
+            "is_correct": true,
+            "feedback": "Exactly. Validity is a fact about the document, so filter on it in metadata."
+          },
+          {
+            "id": "C",
+            "text": "The chunk length",
+            "is_correct": false,
+            "feedback": "Length says nothing about whether a document is still in force."
+          }
+        ],
+        "explanation": "Freshness is enforced with metadata filters, not with similarity."
+      }
+    ],
+    "reflection": {
+      "predict": "Before you read the reveal, which option did you pick, and how confident were you?",
+      "explain": "What evidence would convince you the problem is retrieval and not the model?",
+      "reflect": "What will you log in your own RAG system so this failure is quick to diagnose next time?"
+    },
+    "next_lesson": {
+      "title": "Why your vector database isn't enough: hybrid search and metadata filters",
+      "why": "Once you know freshness is a filtering problem, the next skill is combining exact filters and keyword search with vector similarity."
+    },
+    "sources": [
+      {
+        "title": "Lewis et al., 2020: Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "url": "https://arxiv.org/abs/2005.11401",
+        "note": "The original RAG paper: retrieval supplies the knowledge the generator uses."
+      }
+    ],
+    "uncertainty_notes": [
+      "Check that the reimbursement figures in the challenge are clearly fictional and can't be mistaken for a real company's policy."
+    ]
+  },
+  "reviews": [
+    {
+      "scores": {
+        "technical_accuracy": 27,
+        "learning_value": 23,
+        "curiosity_clarity": 18,
+        "participation": 13,
+        "next_lesson_relevance": 9
+      },
+      "blocking_issues": [],
+      "suggestions": [
+        "Sample review for the offline example. Run `create` to get a real model review."
+      ]
+    }
+  ],
+  "instagram": {
+    "canonical_slug": "rag-chatbot-outdated-policy",
+    "slides": [
+      {
+        "kind": "hook",
+        "title": "Your RAG chatbot quotes last year's policy. Why?",
+        "body": "The new PDF is uploaded. The bot still says 12 days of leave. The real answer is 18."
+      },
+      {
+        "kind": "question",
+        "title": "What would you check first?",
+        "options": [
+          "A. Fine-tune the model",
+          "B. Retrieval freshness & indexing",
+          "C. Increase the temperature"
+        ]
+      },
+      {
+        "kind": "clue",
+        "title": "The model never 'knows' your policy.",
+        "body": "It only sees the chunks your retriever hands it at question time."
+      },
+      {
+        "kind": "clue",
+        "title": "Both PDFs are in the index.",
+        "body": "2024 and 2026 versions are almost identical, except for one number."
+      },
+      {
+        "kind": "reveal",
+        "title": "B: check what was retrieved",
+        "options": [
+          "A. Fine-tune the model",
+          "B. Retrieval freshness & indexing",
+          "C. Increase the temperature"
+        ],
+        "correct_option": "B",
+        "body": "Similarity search can't tell two near-identical versions apart. The old one gets retrieved, so the answer is old."
+      },
+      {
+        "kind": "insight",
+        "title": "Freshness is a filter, not a vibe",
+        "body": "Store effective_date and superseded_by on every chunk. Filter to current docs first, then rank by similarity."
+      },
+      {
+        "kind": "code",
+        "title": "The fix in 3 lines",
+        "code": "pool = [d for d in docs\n        if d[\"effective\"] <= today\n        and d[\"superseded_by\"] is None]\nbest = max(pool, key=similarity)"
+      },
+      {
+        "kind": "challenge",
+        "title": "Your turn",
+        "body": "Bot says ₹50k laptop limit. Policy says ₹70k. Top result: it-policy-2025.pdf (0.91). What do you fix, and how do you prove it stays fixed?"
+      },
+      {
+        "kind": "cta",
+        "title": "Debug it yourself",
+        "body": "Full lesson, runnable code and the challenge solution: link in bio. Next: why your vector DB isn't enough."
+      }
+    ],
+    "caption": "Your RAG chatbot says 12 days of leave. The policy changed to 18 in April. The new PDF is uploaded. What's going on?\n\nHere's the thing most people miss: the model never \"knows\" your policy. It only sees what your retriever hands it. And two versions of the same policy look almost identical to an embedding model, so similarity search can happily return the old one.\n\nFix it in the retrieval layer, not the model: store effective_date and superseded_by on every chunk, filter to current documents, then rank.\n\nWhat would you check first: A, B or C? Comment your answer, then swipe for the reveal.\n\nFull lesson with runnable code and a hands-on challenge: link in bio.",
+    "hashtags": [
+      "rag",
+      "aiengineering",
+      "llm",
+      "generativeai",
+      "vectordatabase",
+      "machinelearning",
+      "softwareengineering",
+      "beyondsyntax"
+    ],
+    "alt_text": "A 9-slide carousel explaining why a RAG chatbot quotes an outdated policy: both versions are in the index, similarity search can't tell them apart, and the fix is filtering on effective date and superseded status before ranking.",
+    "story_frames": [
+      {
+        "kind": "quiz",
+        "text": "Your RAG bot quotes an outdated policy. First thing to check?",
+        "sticker_options": [
+          "Fine-tune",
+          "Retrieval & index",
+          "Temperature"
+        ]
+      },
+      {
+        "kind": "slider",
+        "text": "How sure are you about your answer?"
+      },
+      {
+        "kind": "reveal",
+        "text": "Check retrieval first. The model can only be as current as what it retrieves."
+      },
+      {
+        "kind": "question_box",
+        "text": "What's the weirdest bug your RAG app has thrown?"
+      }
+    ],
+    "reel_script": {
+      "hook_line": "Your chatbot just told an employee the wrong leave policy. Here's why.",
+      "beats": [
+        "0-3s: Show the bot answering '12 days'. Text: 'Policy says 18.'",
+        "3-10s: 'Is it the model? Fine-tune? Temperature?' Cross them out.",
+        "10-20s: Show two near-identical PDFs landing in the same spot in vector space.",
+        "20-30s: Show the 3-line metadata filter. Old doc greyed out.",
+        "30-38s: Bot now answers '18 days'. 'Freshness is a retrieval problem.'"
+      ],
+      "on_screen_text": [
+        "Bot: 12 days ❌",
+        "Policy: 18 days",
+        "Both PDFs are indexed",
+        "Filter, then rank",
+        "Bot: 18 days ✅"
+      ],
+      "cta": "Full lesson and a debugging challenge: link in bio."
+    }
+  },
+  "linkedin": {
+    "canonical_slug": "rag-chatbot-outdated-policy",
+    "post": "Your RAG chatbot quotes a policy that changed six months ago. The new PDF is in the index. What do you fix?\n\nI see teams reach for fine-tuning here. It's usually the wrong layer.\n\nIn RAG, the model doesn't know your policy. It reads whatever the retriever hands it. If two versions of a policy are indexed, they are almost the same text, so they sit almost on top of each other in embedding space. A query like \"how many days of leave\" is equally close to both. Similarity has no idea which one is in force.\n\nThe trade-off:\n→ Fine-tuning: expensive, slow to update, and it still answers from whatever is retrieved.\n→ Better embeddings: won't separate two near-identical texts.\n→ Metadata filtering: cheap and exact, but needs discipline at ingestion.\n\nWhat I check, in order:\n1. Log the retrieval trace for the failing question: doc IDs, versions, scores.\n2. Old doc in the top results? It's indexing or freshness.\n3. New doc retrieved but answer still old? Look at the prompt and conflicting context.\n4. Fix: effective_date + superseded_by on every chunk, filter before ranking.\n5. Add a regression eval whose answer depends on the latest version.\n\nPrinciple: a RAG system is only as current as what it retrieves.\n\nWhere does your team enforce freshness: at ingestion, at query time, or both?\n\n#RAG #AIEngineering #LLM",
+    "poll": {
+      "question": "Your RAG bot quotes an outdated policy. What do you check first?",
+      "options": [
+        "Fine-tune the model",
+        "Retrieval & indexing",
+        "Raise temperature",
+        "Rewrite the prompt"
+      ]
+    },
+    "discussion_prompt": "Have you shipped a RAG system where document versions mattered? How did you handle superseded documents?",
+    "follow_up_comment": "Poll explanation: retrieval and indexing is the right first check. Log which chunks came back. If the old version is there, filter on effective date and superseded status before ranking. If the new version came back but the answer is still old, look at conflicting context in the prompt. Fine-tuning and temperature don't change which documents the model reads.",
+    "link_comment": "Full walkthrough with runnable code and a debugging challenge: https://beyondsyntax.example/lessons/rag-chatbot-outdated-policy"
+  },
+  "website": {
+    "canonical_slug": "rag-chatbot-outdated-policy",
+    "seo_title": "Why Your RAG Chatbot Gives Outdated Answers (and the Fix)",
+    "meta_description": "Debug a RAG chatbot that quotes old policies: trace retrieval, filter by effective date and superseded status, and add a freshness regression test.",
+    "h1": "Why your RAG chatbot quotes last year's policy",
+    "intro": "Your chatbot keeps answering from a policy that changed months ago, even though the new document is uploaded. In this lesson you'll trace the failure to its layer, fix it with metadata filtering, and add a test so it stays fixed.",
+    "faqs": [
+      {
+        "question": "Why does my RAG chatbot give outdated answers?",
+        "answer": "Usually because it retrieves an outdated document. The new version may not be indexed, or both versions are indexed and similarity search can't tell them apart. Log the retrieved chunks for the failing question to confirm before changing the model."
+      },
+      {
+        "question": "Should I fine-tune my LLM to fix outdated RAG answers?",
+        "answer": "Usually not. Fine-tuning changes model behaviour, not which documents are retrieved. If an old document is retrieved, a fine-tuned model will still answer from it. Fix freshness in the retrieval and indexing layer."
+      },
+      {
+        "question": "How do I handle document versions in a vector database?",
+        "answer": "Store version metadata on every chunk, such as document ID, effective date and a superseded_by field. Filter to current documents at query time before ranking by similarity, and mark old versions as superseded when a new one is indexed."
+      },
+      {
+        "question": "How can I test that my RAG system uses the latest documents?",
+        "answer": "Add regression evaluations whose correct answer depends on the latest version of a document. Run them whenever the index is rebuilt, and check both the retrieved document IDs and the final answer."
+      }
+    ]
+  }
+}
