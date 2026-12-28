@@ -93,11 +93,20 @@ def image_urls(entry: dict) -> list[str]:
     return [f"{base}/{p}" for p in entry["images"]]
 
 
-def has_due(now: datetime | None = None) -> bool:
+def eligible(entry, now, dry_run):
+    if entry["status"]!="pending" or datetime.fromisoformat(entry["scheduled_at"])>now:
+        return False
+    if dry_run:
+        return True
+    from ..daily_review import may_publish
+    return may_publish(entry,now)
+
+
+def has_due(now: datetime | None = None, dry_run=False) -> bool:
     now = now or datetime.now(TZ)
     if any(e["status"] in ("publishing","uncertain") for e in load()):
         raise RuntimeError("Reconcile unresolved posts before continuing")
-    return any(e["status"] == "pending" and datetime.fromisoformat(e["scheduled_at"]) <= now for e in load())
+    return any(eligible(e,now,dry_run) for e in load())
 
 
 def publish_due(ig, now: datetime | None = None, dry_run: bool = False, log=print) -> list[dict]:
@@ -106,7 +115,7 @@ def publish_due(ig, now: datetime | None = None, dry_run: bool = False, log=prin
     items = load()
     touched = []
     for entry in items:
-        if entry["status"] != "pending" or datetime.fromisoformat(entry["scheduled_at"]) > now:
+        if not eligible(entry,now,dry_run):
             continue
         log(f"→ {entry['id']} (scheduled {entry['scheduled_at']})")
         if not entry.get("approved_by") or not entry.get("digest"):

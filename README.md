@@ -2,7 +2,7 @@
 
 ## January 2027 · 150 days of DSA
 
-Start with [the daily plan and review workflow](DSA150.md). The earlier three-post example below is an optional classic format.
+Start with [Telegram setup](TELEGRAM.md) and [the daily plan](DSA150.md). The earlier three-post example below is an optional classic format.
 
 ## Instagram launch
 

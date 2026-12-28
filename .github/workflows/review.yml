@@ -32,7 +32,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   approve:
-    if: inputs.approved && github.ref_name == github.event.repository.default_branch && inputs.revision == github.sha
+    if: vars.BS_TELEGRAM_ENABLED != 'true' && inputs.approved && github.ref_name == github.event.repository.default_branch && inputs.revision == github.sha
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

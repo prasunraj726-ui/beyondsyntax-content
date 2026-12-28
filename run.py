@@ -262,7 +262,7 @@ def cmd_ig_publish_due(a):
     from agent.instagram import queue
     if a.all and not a.dry_run: sys.exit("--all requires --dry-run")
     now = datetime.max.replace(tzinfo=timezone.utc) if a.all else datetime.now(queue.TZ)
-    if not queue.has_due(now):  # don't touch Instagram (or need a token) when nothing is due
+    if not queue.has_due(now, dry_run=a.dry_run):  # don't touch Instagram (or need a token) when nothing is due
         print("Nothing due.")
         return
     if not a.dry_run and __import__("os").getenv("BS_LIVE") != "true":

@@ -1,13 +1,14 @@
 name: Instagram delivery
 on:
   schedule:
-    - cron: "3,18,33,48 * * * *"
+    - cron: "*/5 3-14 * * *"
+    - cron: "3,18,33,48 0-2,15-23 * * *"
   workflow_dispatch:
     inputs:
       mode:
-        description: "Check account or simulate the full queue"
+        description: Manual checks never publish
         type: choice
-        options: [simulate, check]
+        options: [simulate, check, identify, trial, poll]
         default: simulate
 permissions:
   contents: write
@@ -16,32 +17,68 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deliver:
-    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.BS_LIVE == 'true')
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.BS_LIVE == 'true' || vars.BS_TELEGRAM_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      BS_IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
       BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE }}
+      BS_TELEGRAM_ENABLED: ${{ vars.BS_TELEGRAM_ENABLED }}
       BS_TIMEZONE: Asia/Kolkata
       BS_IG_API_VERSION: ${{ vars.BS_IG_API_VERSION || 'v26.0' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-post.txt
+          cache: pip
+          cache-dependency-path: requirements-post.txt
+      - run: |
+          pip install -r requirements-post.txt
+          git config user.name "beyondsyntax-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - if: inputs.mode == 'simulate'
+        env:
+          BS_IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
         run: python run.py ig publish-due --dry-run --all
       - if: inputs.mode == 'check'
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: python run.py ig check
-      - if: github.event_name == 'schedule' && vars.BS_LIVE == 'true'
+      - name: Private setup or rehearsal
+        if: inputs.mode == 'identify' || inputs.mode == 'trial'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          python -m agent.daily_review "$MODE"
+          bash .github/save-review.sh
+      - name: Read decisions and save approved assets
+        if: vars.BS_TELEGRAM_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.mode == 'poll')
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: |
+          python -m agent.daily_review daily
+          bash .github/save-review.sh
+      - name: Deliver approved posts only
+        if: github.event_name == 'schedule' && vars.BS_LIVE == 'true'
         env:
           BS_CHECKPOINT: git
           BS_LIVE: 'true'
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
-          git config user.name "beyondsyntax-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export BS_IMAGE_BASE_URL="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)"
           python run.py ig publish-due
+      - name: Confirm receipt or publication
+        if: vars.BS_TELEGRAM_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.mode == 'poll')
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: |
+          python -m agent.daily_review notify
+          bash .github/save-review.sh

@@ -1,4 +1,4 @@
-> For January use [DSA150.md](DSA150.md) and its daily review workflow. The three-post schedule below is a classic example only. Do not schedule both formats together.
+> For January use [Telegram approval](TELEGRAM.md) and [DSA150.md](DSA150.md). The three-post schedule below is a classic example only. Do not schedule both formats together.
 
 # BeyondSyntax · Instagram launch
 
