@@ -1,0 +1,88 @@
+name: Private Telegram pairing rehearsal
+on:
+  push:
+    branches: [launch/jan-2027]
+    paths: ['.github/workflows/pair-telegram.yml']
+permissions:
+  contents: read
+concurrency:
+  group: instagram-posting
+  cancel-in-progress: false
+jobs:
+  pairing:
+    if: vars.BS_TELEGRAM_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements-post.txt
+      - name: Verify bot and check for conflicting webhooks
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from agent.telegram_bot import Bot
+          bot=Bot(os.environ["TELEGRAM_BOT_TOKEN"])
+          if not bot.call("getMe").get("is_bot"):
+              raise SystemExit("Bot verification failed")
+          if bot.call("getWebhookInfo").get("url"):
+              raise SystemExit("A webhook is active. Use a dedicated bot.")
+          PY
+      - name: Wait for private pairing and return the sender's own reviewer ID
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, time
+          from agent.daily_review import private_sender
+          from agent.telegram_bot import Bot
+          bot=Bot(os.environ["TELEGRAM_BOT_TOKEN"])
+          deadline=time.monotonic()+900
+          while time.monotonic()<deadline:
+              for update in bot.call("getUpdates",timeout=15,limit=100):
+                  msg=update.get("message",{})
+                  sender=private_sender(msg,msg.get("from",{}))
+                  command,_,pin=msg.get("text","").strip().partition(" ")
+                  if (sender and command=="/start" and
+                      hashlib.sha256(pin.encode()).hexdigest()=="ce646c45cc98a715907be3cf1f7ac6a09062edba53d2820e8c88d6073758a5a1"):
+                      bot.message(sender,f"Your private reviewer ID is {sender}. Paste only the digits into the TELEGRAM_REVIEWER_IDS secret in GitHub. The next message is a test. No Instagram publishing.")
+                      with open(os.environ["RUNNER_TEMP"]+"/trial-id","w") as f:
+                          f.write(str(sender))
+                      raise SystemExit(0)
+              time.sleep(4)
+          raise SystemExit("No matching private start received in 15 minutes.")
+          PY
+      - name: Exercise a Day 1 review in temporary storage
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          BS_LIVE: "false"
+        run: |
+          python - <<'PY'
+          import os,time,tempfile
+          from datetime import datetime
+          from pathlib import Path
+          from agent.daily_review import Review,IST
+          from agent.telegram_bot import Bot
+          from agent.instagram import queue
+          path=Path(os.environ["RUNNER_TEMP"])/"trial-id"
+          os.environ["TELEGRAM_REVIEWER_IDS"]=path.read_text()
+          bot=Bot(os.environ["TELEGRAM_BOT_TOKEN"])
+          with tempfile.TemporaryDirectory() as root:
+              queue.ROOT=Path(root)
+              queue.QUEUE=queue.ROOT/"queue.json"
+              for _ in range(70):
+                  r=Review(bot,datetime.now(IST),trial=True)
+                  r.run()
+                  if r.s["status"] in ("approved","rejected","skipped"):
+                      if queue.load(): raise SystemExit("Unexpected test queue")
+                      print("Private rehearsal completed without scheduling.")
+                      break
+                  time.sleep(4)
+              else: raise SystemExit("No trial decision received.")
+          PY
