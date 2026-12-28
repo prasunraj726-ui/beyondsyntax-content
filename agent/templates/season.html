@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>150 days of DSA · BeyondSyntax</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f8ff;color:#102043;font:16px/1.55 system-ui, sans-serif}header{background:white;border-bottom:1px solid #dfe7f3}header>div,main{max-width:1240px;margin:auto;padding:20px 4%}header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}strong{font-size:20px;letter-spacing:-.7px}b,.label{color:#245ee5}.mark{background:#235fed;color:white;padding:5px 8px;border-radius:10px;margin-right:8px;font:bold 17px monospace}.label,small{font-size:12px;text-transform:uppercase;font-weight:750;letter-spacing:1.3px}small{color:#536689}main{display:grid;grid-template-columns:285px 1fr;gap:24px;padding-top:34px}article,aside,.box{border:1px solid #dbe5f4;border-radius:19px;background:white;overflow:hidden}aside{padding:20px;align-self:start;position:sticky;top:14px}article{margin-bottom:18px}section{padding:clamp(20px,4vw,40px)}.hero{background:linear-gradient(110deg,#fff,#e2eeff);border-bottom:1px solid #d7e4fa}h1{font-size:clamp(32px,4vw,50px);line-height:1.08;letter-spacing:-1.8px;margin:22px 0 16px;max-width:680px}h2{font-size:22px;line-height:1.25;margin:8px 0 15px;letter-spacing:-.6px}p{margin:12px 0}.question{font-size:21px;line-height:1.45;max-width:660px}.sub{font-size:14px;color:#526485}input,button,select,textarea{font:inherit;color:inherit;border:1px solid #d8e2f1;border-radius:10px;padding:10px 12px;background:white}textarea,input,select{width:100%;margin:6px 0}textarea{resize:vertical;min-height:85px}button{cursor:pointer;font-size:14px;font-weight:600}button:hover,button[aria-pressed=true]{background:#eaf2ff;color:#164ac3;border-color:#89acf9}button:disabled{opacity:.45;cursor:default}.primary{background:#205de4;color:white;border-color:#205de4}progress{width:100%;accent-color:#2264ea;height:10px}#list{max-height:48vh;overflow:auto;margin-top:12px}#list button{display:block;text-align:left;width:100%;border:0;line-height:1.4;padding:12px}#list b{display:block;font-size:11px;letter-spacing:.6px}.options{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 20px}.box{padding:18px 22px;margin:14px 0;background:#f5f9ff;border-radius:13px}.green{background:#ebfaf5;border-color:#c4eadc}.green b{color:#08694b}#result{font-weight:600}summary{cursor:pointer;font-weight:650}details{margin:14px 0}a{color:#205de4}#recall button{margin:4px 4px 0 0}#save{font-size:12px;color:#5b6c88}button:focus-visible{outline:3px solid #517efd}
+@media(max-width:830px){main{grid-template-columns:1fr;gap:14px;padding-top:12px}aside{position:static;padding:14px}#list{max-height:128px}header>div{padding:14px}#filters{display:flex;gap:6px}#filters>*{min-width:0;font-size:13px}.question{font-size:18px}}
+</style>
+<header><div><strong><span class="mark">&lt;/&gt;</span>Beyond<b>Syntax</b></strong><small>Learning lab &nbsp; / &nbsp; 150 days of DSA</small></div></header>
+<main><aside><div class="row"><b id="count"></b><button onclick="exportLog()">Export log</button></div><progress max="150" value="0" id="meter"></progress><div class="sub" id="stats"></div><div id="filters"><input type="search" id="search" placeholder="Search or type a day" aria-label="Search days"><select id="unit" aria-label="Topic"></select><select id="filter" aria-label="Progress"><option>All days</option><option>Unfinished</option><option>Review again</option><option>Confident misses</option></select></div><div id="list"></div></aside>
+<div><article><section class="hero"><div class="row"><span class="label" id="day"></span><small id="date"></small></div><h1 id="title"></h1><p class="question" id="q"></p><div id="recall"></div></section>
+<section><span class="label">01 &nbsp; Plan</span><h2>What do you think will happen?</h2>
+<textarea id="note" placeholder="My prediction and the reason I trust it…" aria-label="Prediction"></textarea>
+<div class="sub">How confident are you?</div><div id="choices" class="options"></div>
+<div class="row"><button id="hintBtn">Show a hint</button><button class="primary" id="reveal">Check my reasoning →</button></div>
+<div id="hint" class="box" hidden></div>
+<div id="answer" hidden><div class="box green"><b id="concept"></b><p id="why"></p></div><div class="label">02 &nbsp; Evaluate</div><h2>What changes your answer?</h2><p id="twist"></p><textarea id="reflect" aria-label="Reflection" placeholder="My first mistake, or the rule that still holds…"></textarea>
+<div class="sub">Rate your original reasoning, including the explanation.</div><div id="grades" class="options"></div><p id="result" aria-live="polite"></p><button id="retry">Retry without hints</button></div>
+<div class="box"><b>Practice task</b><p id="task"></p></div>
+<div class="row"><button id="prev">← Previous</button><span id="save">Progress stays in this browser</span><button id="next">Next day →</button></div>
+</section></article>
+<details class="box"><summary>How to use this series</summary><p>Spend 15–25 minutes per day. Try the question before using the hint. Grade the reasoning you started with. On review days, retrieve a past explanation before looking it up. Revisit confident misses first. Your self-ratings are for practice, not an exam score.</p><p>Use the same browser and file location to return to your notes. Export your log regularly. A browser may block or clear local storage.</p></details></div></main>
+<script>
+const rows=__DATA__, el=id=>document.getElementById(id), key='bs-dsa150-v1'
+let db={}, n=1, current
+try{db=JSON.parse(localStorage.getItem(key)||'{}'); n=db.last||1}catch{}
+function save(){db.last=n;try{localStorage.setItem(key,JSON.stringify(db))}catch{el('save').textContent='Session only · export your log'}}
+function exportLog(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='dsa150-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+function btn(parent,label,fn,pressed=false){let b=document.createElement('button');b.textContent=label;b.onclick=fn;b.setAttribute('aria-pressed',pressed);el(parent).append(b);return b}
+for(let u of ['All topics',...new Set(rows.map(r=>r.unit))])el('unit').add(new Option(u,u))
+function list(){
+ const q=el('search').value.trim().toLowerCase(),u=el('unit').value,f=el('filter').selectedIndex
+ let done=0,miss=0,visible=0;el('list').replaceChildren()
+ for(const r of rows){
+  let v=db[r.day]||{},bad=v.conf===3&&v.grade===1
+  if(v.grade)done++;if(bad)miss++
+  if((u!=='All topics'&&r.unit!==u)||(![r.title,r.concept,r.unit].join(' ').toLowerCase().includes(q)&&String(r.day)!==q)||(f===1&&v.grade)||(f===2&&![1,2].includes(v.grade))||(f===3&&!bad))continue
+  let b=btn('list',r.title,()=>show(r.day),r.day===n),x=document.createElement('b')
+  x.textContent='DAY '+r.day+(v.grade===3?'  ✓':v.grade?'  ·  REVIEW':'');b.prepend(x);visible++
+ }
+ if(!visible)el('list').textContent='No matching days.'
+ el('count').textContent=done+' / 150 graded';el('meter').value=done;el('stats').textContent=miss+' confident misses'
+}
+function paint(){
+ let v=current
+ for(let [id,field,labels] of [['choices','conf',['Guessing','Fairly sure','Certain']],['grades','grade',['Missed it','Partial','Explained it']]]){
+ el(id).replaceChildren();labels.forEach((t,i)=>{let b=btn(id,t,()=>{v[field]=i+1;save();paint();list()},v[field]===i+1);if(field==='conf'&&v.open)b.disabled=true})
+ }
+ el('reveal').disabled=!v.conf||!v.note?.trim()||v.open
+ el('hint').hidden=!v.hint;el('hintBtn').textContent=v.hint?'Hide hint':'Show a hint'
+ el('answer').hidden=!v.open
+ el('result').textContent=!v.grade?'':v.grade===3?'Explain it again tomorrow from memory.':v.conf===3?'High confidence, incomplete answer. Name the assumption that failed.':'Try a smaller case, then solve again without the hint.'
+}
+function show(i){
+ n=i;let r=rows[i-1];current=db[i]??={};let v=current
+ for(let [id,t] of Object.entries({day:'Day '+i+' / 150  ·  '+r.mode,date:r.date,title:r.title,q:r.question,hint:r.hint,concept:r.concept,why:r.answer,twist:r.twist,task:r.practice}))el(id).textContent=t
+ el('recall').textContent=r.recall.length?'Recall without notes · ':''
+ for(let j of r.recall)btn('recall','Day '+j,()=>show(j))
+ for(let k of ['note','reflect']){el(k).value=v[k]||'';el(k).oninput=()=>{v[k]=el(k).value;save();el('reveal').disabled=!v.conf||!v.note?.trim()||v.open}}
+ el('note').readOnly=!!v.open
+ el('prev').disabled=i===1;el('next').disabled=i===150
+ save();paint();list();window.scrollTo(0,0)
+}
+el('hintBtn').onclick=()=>{current.hint=!current.hint;save();paint()}
+el('reveal').onclick=()=>{current.open=true;el('note').readOnly=true;save();paint();el('answer').scrollIntoView({block:'nearest'})}
+el('retry').onclick=()=>{let {history,...last}=current;db[n]={history:[...(history||[]),last]};show(n)}
+el('prev').onclick=()=>show(n-1);el('next').onclick=()=>show(n+1)
+for(let id of ['unit','filter','search'])el(id).oninput=list
+show(n)
+</script></html>

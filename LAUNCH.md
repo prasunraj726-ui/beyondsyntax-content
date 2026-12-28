@@ -1,3 +1,5 @@
+> For January use [DSA150.md](DSA150.md) and its daily review workflow. The three-post schedule below is a classic example only. Do not schedule both formats together.
+
 # BeyondSyntax · Instagram launch
 
 **Release candidate, December 2026.** No token, production approval or live queue is included.

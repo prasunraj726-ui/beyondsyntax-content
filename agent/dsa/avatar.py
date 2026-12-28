@@ -49,6 +49,9 @@ def _sparkle(d, cx, cy, r, color):
                (SS * (cx - r), SS * cy), (SS * (cx - r * .28), SS * (cy - r * .28))], fill=color)
 
 
+from functools import lru_cache
+
+@lru_cache(maxsize=16)
 def draw_bit(mood: str = "curious", size: int = 240) -> Image.Image:
     W = BASE * SS
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))

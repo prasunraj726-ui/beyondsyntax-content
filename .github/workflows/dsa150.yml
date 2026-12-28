@@ -1,0 +1,59 @@
+name: DSA 150 review and schedule
+on:
+  workflow_dispatch:
+    inputs:
+      first:
+        description: First day (1 to 150)
+        type: number
+        default: 1
+      last:
+        description: Last day (up to seven days per batch)
+        type: number
+        default: 7
+      approval:
+        description: Leave blank to preview. To schedule paste the reviewed code from REVIEW.txt.
+        type: string
+        required: false
+      confirm:
+        description: I reviewed all slides and captions and approve the dates at 19:00 IST
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: instagram-posting
+  cancel-in-progress: false
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    if: github.ref_name == github.event.repository.default_branch
+    env:
+      BS_TIMEZONE: Asia/Kolkata
+      FIRST: ${{ inputs.first }}
+      LAST: ${{ inputs.last }}
+      APPROVAL: ${{ inputs.approval }}
+      BS_IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-post.txt
+      - if: ${{ !inputs.confirm }}
+        run: python season_release.py --first "$FIRST" --last "$LAST"
+      - if: ${{ !inputs.confirm }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-dsa150
+          path: output/batch/
+          if-no-files-found: error
+      - if: inputs.confirm
+        run: |
+          test -n "$APPROVAL"
+          python season_release.py --first "$FIRST" --last "$LAST" --approval "$APPROVAL" --reviewer "$GITHUB_ACTOR"
+          python run.py ig publish-due --dry-run --all
+          git config user.name "beyondsyntax-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add publish data/queue.json
+          git commit -m "Schedule reviewed DSA days $FIRST to $LAST by $GITHUB_ACTOR"
+          git push

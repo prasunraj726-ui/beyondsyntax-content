@@ -1,5 +1,9 @@
 # BeyondSyntax Content Agent
 
+## January 2027 · 150 days of DSA
+
+Start with [the daily plan and review workflow](DSA150.md). The earlier three-post example below is an optional classic format.
+
 ## Instagram launch
 
 Read [LAUNCH.md](LAUNCH.md) first. Review the exact JPEGs and posts.json in

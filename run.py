@@ -95,7 +95,26 @@ def _dsa_done(out, pkg, files):
           f"  python run.py dsa approve {out} --by REVIEWER\n  python run.py ig schedule {out}")
 
 
+def cmd_series(a):
+    from agent.dsa import season
+    if a.day is None:
+        row=season.upcoming()
+        if not row:
+            print("All 150 days are reserved. See ig queue for delivery status.")
+            return
+        a.day=row["day"]
+    if a.render:
+        print(season.build(a.day, a.through or a.day, a.out))
+    else:
+        print(json.dumps(season.lesson(a.day), ensure_ascii=False, indent=2))
+
+
 def cmd_dsa_next(a):
+    if not a.classic:
+        from agent.dsa.season import upcoming
+        row=upcoming()
+        print(f"Day {row['day']} of 150 · {row['date']} · {row['title']}" if row else "All days reserved")
+        return
     from agent.dsa import roadmap
     st = roadmap.load()
     print(roadmap.next_label(st))
@@ -172,6 +191,9 @@ def cmd_dsa_approve(a):
     pkg.approval_digest = pkg_key
     pkg.status, pkg.approved_by = "approved", f"{a.by} @ {datetime.now(timezone.utc).isoformat()}"
     path.write_text(pkg.model_dump_json(indent=2), encoding="utf-8")
+    if getattr(pkg,"series",None) == "DSA150":
+        print(f"Approved day {pkg.day} by {a.by}.")
+        return
     from agent.dsa.pipeline import captions
     (path.parent/"CAPTIONS.md").write_text(captions(pkg), encoding="utf8")
     print(f"Approved by {a.by}.")
@@ -202,6 +224,10 @@ def cmd_ig_check(a):
 def cmd_ig_schedule(a):
     from agent.instagram import queue
     posts = json.loads((Path(a.folder) / "posts.json").read_text(encoding="utf-8"))
+    if list(posts)==["daily"] and not a.at:
+        from agent.dsa.season import lesson
+        day = int(Path(a.folder).name.split("-")[0])
+        a.at=[lesson(day)["date"]+" 19:00"]
     if a.at:
         times = [queue.parse_when(t) for t in a.at]
     else:  # default: challenge tomorrow, walkthrough part(s) two days later, an hour apart
@@ -211,6 +237,7 @@ def cmd_ig_schedule(a):
         sys.exit("Choose future times for scheduling")
     for e in queue.schedule(Path(a.folder), times):
         print(f"  queued {e['id']} for {e['scheduled_at']} ({len(e['images'])} slides)")
+    if list(posts)==["daily"]: return
     from agent.dsa import roadmap
     _, pkg = _dsa_load(a.folder)
     st = roadmap.load()
@@ -280,7 +307,14 @@ def main():
 
     dsa = sub.add_parser("dsa", help="DSA challenge + walkthrough carousels").add_subparsers(dest="dsa_cmd", required=True)
     d = dsa.add_parser("next", help="Show the next pattern on the roadmap")
+    d.add_argument("--classic", action="store_true")
     d.set_defaults(fn=cmd_dsa_next)
+    d = dsa.add_parser("series", help="Inspect or render the DSA150 calendar")
+    d.add_argument("day",type=int,nargs="?")
+    d.add_argument("--render",action="store_true")
+    d.add_argument("--through",type=int)
+    d.add_argument("--out",default=str(ROOT/"output"/"season"))
+    d.set_defaults(fn=cmd_series)
     d = dsa.add_parser("create", help="Generate the next challenge")
     d.add_argument("--pattern")
     d.add_argument("--difficulty", choices=["Easy", "Medium", "Hard"])
