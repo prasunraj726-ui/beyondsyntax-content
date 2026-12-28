@@ -11,7 +11,10 @@ from typing import Optional
 
 from PIL import Image, ImageDraw
 
-from ..config import BRAND
+from ..config import BRAND as BASE_BRAND
+BRAND = dict(BASE_BRAND, bg="#F8FBFF", panel="#FFFFFF", ink="#0F172A",
+             muted="#475569", accent="#2563EB", accent2="#1E40AF",
+             good="#047857", warn="#995007")
 from ..render_carousel import backdrop, brand_mark, font, hex_rgb, wrap
 from .avatar import draw_bit
 
@@ -21,10 +24,10 @@ CW = W - 2 * M              # content width
 TOP = 150                   # content starts below header
 MASCOT_TOP = 1085           # mascot zone starts here
 INK, MUTED = hex_rgb(BRAND["ink"]), hex_rgb(BRAND["muted"])
-PANEL, LINE = hex_rgb(BRAND["panel"]), (52, 60, 104)
+PANEL, LINE = hex_rgb(BRAND["panel"]), (207,222,249)
 COL = {k: hex_rgb(BRAND[k]) for k in ("accent", "accent2", "good", "warn")}
 COL["cyan"] = (92, 242, 255)
-COL["red"] = (255, 107, 107)
+COL["red"] = (185,28,28)
 
 
 # --------------------------------------------------------------- blocks
@@ -75,19 +78,36 @@ class Meter(Block):
         d.text((x + 22, y + 13), self.difficulty.upper(), font=f, fill=col)
         for i in range(3):
             cx = x + 172 + i * 26
-            d.ellipse((cx, y + 18, cx + 20, y + 38), fill=col if i < lvl else (60, 66, 100))
+            d.ellipse((cx, y + 18, cx + 20, y + 38), fill=col if i < lvl else (219,234,254))
         x += 270
         for chip in [self.pattern] + ([self.extra] if self.extra else []):
             tw = f.getlength(chip)
+            if x + tw + 44 > W-M:
+                if chip == self.extra: continue
+                raise ValueError("Shorten the pattern name")
             d.rounded_rectangle((x, y, x + tw + 44, y + 56), radius=28, fill=PANEL, outline=LINE, width=2)
             d.text((x + 22, y + 13), chip, font=f, fill=INK)
             x += tw + 60
 
 
 @dataclass
+class PriceRow(Block):
+    prices: list
+
+    def height(self,s): return 118
+
+    def draw(self,d,img,y,s):
+        for i,price in enumerate(self.prices):
+            x=M+i*236
+            d.rounded_rectangle((x,y,x+218,y+116),22,fill=PANEL,outline=LINE,width=3)
+            d.text((x+109,y+36),f"INDEX  {i}",font=font("bold",19),fill=MUTED,anchor="mm")
+            d.text((x+109,y+79),f"₹{price}",font=font("extrabold",44),fill=COL["accent"],anchor="mm")
+
+
+@dataclass
 class Kicker(Block):
     text: str
-    color: str = "warn"
+    color: str = "accent"
     gap = 18
 
     def height(self, s): return int(36 * s) + 14
@@ -119,7 +139,7 @@ class Title(Block):
             x = M
             for word in ln.split(" "):
                 clean = word.strip(".,?!:;'\"").lower()
-                col = COL["accent"] if hl and clean and clean in hl.split() else INK
+                col = COL["accent"] if (hl and clean and clean in hl.split()) or (len(lines)>1 and ln==lines[-1]) else INK
                 d.text((x, y), word, font=f, fill=col)
                 x += f.getlength(word + " ")
             y += int(self.size * s * 1.12)
@@ -179,27 +199,27 @@ class Mono(Block):
         f, lines = self._lines(s)
         lh = int(self.size * s * 1.5)
         h = self.height(s)
-        d.rounded_rectangle((M, y, W - M, y + h), radius=24, fill=(7, 10, 24), outline=LINE, width=2)
+        d.rounded_rectangle((M, y, W - M, y + h), radius=24, fill=(15,23,42), outline=LINE, width=2)
         for i, c in enumerate(("#FF5F57", "#FEBC2E", "#28C840")):
             d.ellipse((M + 26 + i * 28, y + 22, M + 42 + i * 28, y + 38), fill=hex_rgb(c))
         if self.label:
-            d.text((W - M - 26, y + 18), self.label, font=font("semibold", 22), fill=MUTED, anchor="ra")
+            d.text((W - M - 26, y + 18), self.label, font=font("semibold", 22), fill=(179,205,247), anchor="ra")
         ty = y + 60
         kw = ("def ", "return", "while ", "for ", "if ", "else", "in ", "break", "class ", "import ")
         for ln in lines:
             stripped = ln.lstrip()
             if stripped.startswith(("#", "//")):
-                d.text((M + 32, ty), ln, font=f, fill=MUTED)
+                d.text((M + 32, ty), ln, font=f, fill=(179,205,247))
             elif "#" in ln and not ln.strip().startswith(("'", '"')):
                 code, _, cm = ln.partition("#")
-                d.text((M + 32, ty), code, font=f, fill=INK)
-                d.text((M + 32 + f.getlength(code), ty), "#" + cm, font=f, fill=MUTED)
+                d.text((M + 32, ty), code, font=f, fill=(248,251,255))
+                d.text((M + 32 + f.getlength(code), ty), "#" + cm, font=f, fill=(179,205,247))
             else:
-                col = COL["cyan"] if any(h in ln for h in self.highlight) else INK
+                col = COL["cyan"] if any(h in ln for h in self.highlight) else (248,251,255)
                 if stripped.startswith(kw):
                     word = stripped.split(" ")[0] + " "
                     ind = ln[:len(ln) - len(stripped)]
-                    d.text((M + 32, ty), ind + word, font=f, fill=COL["accent"])
+                    d.text((M + 32, ty), ind + word, font=f, fill=(114,201,255))
                     d.text((M + 32 + f.getlength(ind + word), ty), stripped[len(word):], font=f, fill=col)
                 else:
                     d.text((M + 32, ty), ln, font=f, fill=col)
@@ -232,7 +252,7 @@ class Mapping(Block):
         d.text((M + lw + 70, y), self.right, font=fh, fill=COL["good"])
         y += 50
         for la, lb, h in rows:
-            d.rounded_rectangle((M, y, M + lw, y + h), radius=18, fill=(7, 10, 24), outline=COL["accent2"], width=2)
+            d.rounded_rectangle((M, y, M + lw, y + h), radius=18, fill=(15,23,42), outline=COL["accent2"], width=2)
             d.rounded_rectangle((M + lw + 50, y, W - M, y + h), radius=18, fill=PANEL, outline=LINE, width=2)
             cy = y + h // 2
             d.text((M + lw + 25, cy), "→", font=font("bold", 34), fill=COL["warn"], anchor="mm")
@@ -268,7 +288,7 @@ class Cards(Block):
         ft, fs, rows = self._rows(s)
         for badge, lt, ls, col, h in rows:
             c = COL[col]
-            d.rounded_rectangle((M, y, W - M, y + h), radius=24, fill=PANEL, outline=c, width=3)
+            d.rounded_rectangle((M, y, W - M, y + h), radius=24, fill=PANEL, outline=LINE, width=2)
             d.rounded_rectangle((M, y, M + 12, y + h), radius=6, fill=c)
             cx, cy = M + 66, y + h // 2
             d.ellipse((cx - 34, cy - 34, cx + 34, cy + 34), fill=c)
@@ -301,7 +321,7 @@ class Callout(Block):
         f, lines = self._lines(s)
         h = self.height(s)
         c = COL[self.color]
-        d.rounded_rectangle((M, y, W - M, y + h), radius=22, fill=(c[0] // 7 + 10, c[1] // 7 + 12, c[2] // 7 + 26))
+        d.rounded_rectangle((M, y, W - M, y + h), radius=22, fill=tuple(232 + v//12 for v in c))
         d.rounded_rectangle((M, y, M + 10, y + h), radius=5, fill=c)
         ty = y + 28
         if self.label:
@@ -368,8 +388,16 @@ class SlideSpec:
 
 
 def _header(d, idx, total, series):
-    brand_mark(d, M, 60, 30)
-    d.text((M + 58, 58), BRAND["name"], font=font("bold", 30), fill=INK)
+    blue=COL["accent"]
+    d.rounded_rectangle((M,50,M+58,108),15,blue)
+    for pts in [[(20,18),(9,29),(20,40)],[(38,18),(49,29),(38,40)],[(33,13),(25,45)]]:
+        d.line([(M+x,50+y) for x,y in pts],fill="white",width=4)
+    face=font("bold",36)
+    name=BRAND["name"]
+    left=name.removesuffix("Syntax")
+    d.text((M+75,55),left,font=face,fill=INK)
+    d.text((M+75+face.getlength(left),55),name[len(left):],font=face,fill=blue)
+    d.line((M,137,W-M,137),fill=LINE,width=2)
     f = font("semibold", 24)
     label = f"{idx}/{total}"
     tw = f.getlength(label)
@@ -384,22 +412,30 @@ def _bubble(d, text, mood_x):
     """Speech bubble to the left of the mascot, tail pointing right."""
     f = font("bold", 32)
     max_w = mood_x - M - 60
-    lines = wrap(text, f, max_w - 56)[:3]
+    lines = wrap(text, f, max_w - 56)
+    if len(lines)>2: raise ValueError("Shorten the mascot line")
     tw = max(f.getlength(l) for l in lines)
     bh = len(lines) * 44 + 40
     x1 = mood_x - 30
     x0 = x1 - tw - 56
     y0 = MASCOT_TOP + 60 + (2 - len(lines)) * 10
-    d.rounded_rectangle((x0, y0, x1, y0 + bh), radius=30, fill=(245, 246, 251))
+    d.rounded_rectangle((x0, y0, x1, y0 + bh), radius=30, fill=(219,234,254))
     d.polygon([(x1 - 4, y0 + bh // 2 - 16), (x1 + 26, y0 + bh // 2 + 4), (x1 - 4, y0 + bh // 2 + 18)],
-              fill=(245, 246, 251))
+              fill=(219,234,254))
     ty = y0 + 20
     for ln in lines:
-        d.text((x0 + 28, ty), ln, font=f, fill=hex_rgb(BRAND["bg"])); ty += 44
+        d.text((x0 + 28, ty), ln, font=f, fill=COL["accent2"]); ty += 44
 
 
 def render(spec: SlideSpec, idx: int, total: int, series: str = "") -> Image.Image:
-    img = backdrop(H, idx).convert("RGBA")
+    img = Image.new("RGBA",(W,H),"white")
+    brush = ImageDraw.Draw(img)
+    for y in range(H):
+        t=y/H
+        brush.line((0,y,W,y),fill=(255-round(23*t),255-round(14*t),255))
+    for x in range(805,1040,28):
+        for y in range(169,300,28):
+            brush.ellipse((x,y,x+4,y+4),fill=(211,226,251))
     d = ImageDraw.Draw(img)
     _header(d, idx, total, series)
 
@@ -408,6 +444,7 @@ def render(spec: SlideSpec, idx: int, total: int, series: str = "") -> Image.Ima
         total_h = sum(b.height(s) for b in spec.blocks) + sum(b.gap for b in spec.blocks[:-1])
         if total_h <= avail:
             break
+    if total_h > avail: raise ValueError(f"Slide {idx} is too dense. Shorten the copy.")
     y = TOP + max(0, (avail - total_h) // 2)
     for b in spec.blocks:
         b.draw(d, img, y, s)
@@ -419,10 +456,10 @@ def render(spec: SlideSpec, idx: int, total: int, series: str = "") -> Image.Ima
     img.alpha_composite(bit, (bx - 10, MASCOT_TOP - 20))
     if spec.says:
         _bubble(d, spec.says, bx)
-    ff = font("semibold", 26)
+    ff = font("semibold", 26 if len(spec.footer_cta)<24 else 23)
     d.text((M, H - 74), BRAND["handle"], font=ff, fill=MUTED)
     d.text((M + ff.getlength(BRAND["handle"]) + 24, H - 74), "·  " + spec.footer_cta, font=ff, fill=INK)
     # progress
-    d.rounded_rectangle((M, H - 30, W - M, H - 24), radius=3, fill=(40, 46, 80))
+    d.rounded_rectangle((M, H - 30, W - M, H - 24), radius=3, fill=LINE)
     d.rounded_rectangle((M, H - 30, M + int(CW * idx / total), H - 24), radius=3, fill=COL["accent"])
     return img.convert("RGB")

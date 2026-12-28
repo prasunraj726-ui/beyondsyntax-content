@@ -5,7 +5,7 @@ import ast
 import json
 from pathlib import Path
 
-from .blocks import (Body, Callout, Cards, Kicker, Mapping, Meter, Mono, SlideSpec, Spacer, Tag,
+from .blocks import (PriceRow, Body, Callout, Cards, Kicker, Mapping, Meter, Mono, SlideSpec, Spacer, Tag,
                      Title, render, INK)
 from .schemas import DSAPackage, DSAProblem
 
@@ -39,9 +39,11 @@ def challenge_slides(p: DSAProblem) -> list[SlideSpec]:
                   mood="curious", says=_say(p, "cover", "Think you can crack this?")),
         SlideSpec([Tag("THE PROBLEM", "accent"), Body(p.story, size=40, color=INK),
                    Mono(example_text(p) + "\n\n" + rules, label="example"),
-                   Callout(f"Tempting: {p.trap.wrong_idea}. It breaks here.", color="red", label="trap alert")],
+                   Callout(f"What goes wrong? {p.trap.wrong_idea}.", color="red", label="trap alert")],
                   mood="shocked", says=_say(p, "problem", "Careful, there's a trap!")),
     ]
+    if p.slug == "two-snacks" and len(p.example.args[0]) == 4:
+        slides[0].blocks.append(PriceRow(p.example.args[0]))
     for i, (hint, vis) in enumerate(zip(p.hints, p.hint_visuals + [None, None]), 1):
         blocks = [Tag(f"HINT {i}", "warn", right=f"{i} / 2"), Body(hint, size=46, color=INK, bold_lead=False)]
         if vis:
@@ -49,11 +51,11 @@ def challenge_slides(p: DSAProblem) -> list[SlideSpec]:
         slides.append(SlideSpec(blocks, mood="hint" if i == 1 else "thinking",
                                 says=_say(p, f"hint{i}", "Psst... hint incoming")))
     slides.append(SlideSpec(
-        [Tag("YOUR MOVE", "good"), Title("3 levels. Comment yours.", size=80),
+        [Tag("YOUR MOVE", "good"), Title("Pick your level.", size=80),
          Cards([("L1", p.levels[0], None, "good"), ("L2", p.levels[1], None, "warn"),
                 ("L3", p.levels[2], None, "accent")]),
-         Callout("First solve → shout-out slide. Clearest → picks the next challenge.", color="accent2",
-                 label="rewards")],
+         Callout("Share your reasoning so others can learn from it.", color="accent2",
+                 label="Discussion")],
         mood="celebrate", says=_say(p, "levels", "Drop your answer below!"), footer_cta="Comment your level  ↓"))
     return slides
 
@@ -94,7 +96,7 @@ def walkthrough_slides(pkg: DSAPackage, next_label: str = "") -> list[SlideSpec]
         s.append(SlideSpec(b, mood="hint", says=_say(p, "step", "Follow along, step by step")))
     s += [
         SlideSpec([Tag("IN CODE", "accent2"), Mono(p.solution_code, size=28, label="python"),
-                   Body(f"Tested on {len(p.tests)} cases, including edge cases.", size=30, bold_lead=False)],
+                   Body(f"Tested on {1 + len(p.tests)} cases, including edge cases.", size=30, bold_lead=False)],
                   mood="curious", says=_say(p, "code", "Short and sweet!")),
         SlideSpec([Tag("COMPLEXITY", "good"), Title("How fast? How much memory?", size=70),
                    Cards([("T", f"Time: {p.time_complexity}", None, "good"),
@@ -116,6 +118,11 @@ def walkthrough_slides(pkg: DSAPackage, next_label: str = "") -> list[SlideSpec]
     def who(h, label):
         return (h, label, "good") if h else ("Unclaimed", label + ": be first next time", "accent2")
     rows = [who(w.first_solve, "First full solve"), who(w.clearest, "Clearest explanation"), who(w.boss, "Boss-level proof")]
+    if not any(w.model_dump().values()):
+        s.append(SlideSpec([Tag("QUICK CHECK", "good"), Title("Can you explain it?", size=80),
+                            Cards([(str(i),q,None,"accent") for i,q in enumerate(p.levels,1)])],
+                           mood="celebrate", says="Try without looking back!", footer_cta="Save for practice"))
+        return s
     s.append(SlideSpec(
         [Tag("HALL OF ENGINEERS", "good"), Title("Solved by", size=92),
          Cards([(b, t, sub, c) for b, (t, sub, c) in zip(("1", "2", "3"), rows)]),
@@ -135,14 +142,15 @@ def split_walkthrough(pkg: DSAPackage, specs: list[SlideSpec]) -> list[list[Slid
     p = pkg.problem
     code_idx = next(i for i, sp in enumerate(specs)
                     if any(isinstance(b, Tag) and b.text == "IN CODE" for b in sp.blocks))
-    part1 = specs[:code_idx][:IG_MAX]
+    part1 = specs[:code_idx]
     part1[-1].footer_cta = "Part 2: the code  →  next post"
     cover2 = SlideSpec([Kicker(f"Challenge #{p.number:03d} · Part 2"), Meter(p.difficulty, p.pattern),
-                        Title("Now let's code it.", size=96),
-                        Body("Code → complexity → where it's used → interview follow-ups → winners.",
+                        Title("From idea to Python.", size=96),
+                        Body("Code → complexity → where it's used → interview questions.",
                              size=40, color=INK, bold_lead=False)],
                        mood="aha", says="Part 1 done? Let's go!")
-    part2 = ([cover2] + specs[code_idx:])[:IG_MAX]
+    part2 = [cover2] + specs[code_idx:]
+    if max(len(part1), len(part2)) > IG_MAX: raise ValueError("Too many slides")
     return [part1, part2]
 
 

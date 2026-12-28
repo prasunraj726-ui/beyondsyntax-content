@@ -1,0 +1,36 @@
+{
+  "challenge": {
+    "images": [
+      "1_challenge/slide_01.jpg",
+      "1_challenge/slide_02.jpg",
+      "1_challenge/slide_03.jpg",
+      "1_challenge/slide_04.jpg",
+      "1_challenge/slide_05.jpg"
+    ],
+    "caption": "DSA Challenge #001 · Easy · Arrays & Hashing 🧩\n\nYou have ₹100. Which two snacks spend it exactly?\n\nPrices are listed in rupees. Return the zero-based positions of two different snacks that add up to your budget. Return an empty list if there is no match.\n\nSwipe for 2 hints 👉\n\n💬 Pick your level and answer in the comments:\n1️⃣ Why does one ₹50 snack fail?\n2️⃣ Can you solve it in one pass?\n3️⃣ Why keep the first index for each price?\n\nExplain your reasoning so others can learn from it.\n\n#dsa #codinginterview #algorithms #arrayshashing #beyondsyntax"
+  },
+  "walkthrough_1": {
+    "images": [
+      "2_walkthrough_1/slide_01.jpg",
+      "2_walkthrough_1/slide_02.jpg",
+      "2_walkthrough_1/slide_03.jpg",
+      "2_walkthrough_1/slide_04.jpg",
+      "2_walkthrough_1/slide_05.jpg",
+      "2_walkthrough_1/slide_06.jpg",
+      "2_walkthrough_1/slide_07.jpg",
+      "2_walkthrough_1/slide_08.jpg"
+    ],
+    "caption": "Challenge #001, fully explained 🧠 (Part 1 of 2)\n\nThe trap: Search the entire list, including the current snack. With [50, 70] and ₹100, the only ₹50 is the snack you just picked. You would count it twice.\n\nSwipe to see it in real life, the core concepts and a step-by-step trace.\n\n💡 Look up the missing price before storing the current price.\n\nPart 2 (the code + interview follow-ups) is the next post.\n💾 Save this for your interview prep.\n\n#dsa #codinginterview #algorithms #arrayshashing #beyondsyntax"
+  },
+  "walkthrough_2": {
+    "images": [
+      "3_walkthrough_2/slide_01.jpg",
+      "3_walkthrough_2/slide_02.jpg",
+      "3_walkthrough_2/slide_03.jpg",
+      "3_walkthrough_2/slide_04.jpg",
+      "3_walkthrough_2/slide_05.jpg",
+      "3_walkthrough_2/slide_06.jpg"
+    ],
+    "caption": "Challenge #001, Part 2: let's code it 💻\n\nO(n) average time · O(n) space. Each snack needs a few dictionary operations, each constant time on average. The dictionary holds at most one entry per distinct price.\n\nSame pattern, other problems:\n→ Find two prices with a fixed difference\n→ Count all pairs that meet the budget\n\nPractice the follow-up questions before your next interview.\n\n💾 Save this. Part 1 (the concepts) is the post before this.\n\n#dsa #codinginterview #algorithms #arrayshashing #beyondsyntax"
+  }
+}

@@ -76,7 +76,7 @@ def captions(pkg: DSAPackage) -> str:
     p = pkg.problem
     n = f"#{p.number:03d}"
     tag = p.pattern.lower().replace(" & ", "").replace(" ", "").replace(":", "").replace("/", "")
-    tags = f"#dsa #leetcode #codinginterview #algorithms #{tag} #datastructures #placementprep #beyondsyntax"
+    tags = f"#dsa #codinginterview #algorithms #{tag} #beyondsyntax"
     lv = "\n".join(f"{e} {q}" for e, q in zip(("1️⃣", "2️⃣", "3️⃣"), p.levels))
     rel = "\n".join(f"→ {r}" for r in p.related)
     va = "\n".join(f"- L{i}: {a}" for i, a in enumerate(p.level_answers, 1))
@@ -97,7 +97,7 @@ Swipe for 2 hints 👉
 💬 Pick your level and answer in the comments:
 {lv}
 
-🏆 First full solve gets a shout-out on tomorrow's post. Clearest explanation picks the next challenge.
+Explain your reasoning so others can learn from it.
 
 {tags}
 
@@ -137,7 +137,7 @@ def post_captions(pkg: DSAPackage, n_walkthrough_parts: int) -> dict[str, str]:
     p = pkg.problem
     n = f"#{p.number:03d}"
     tag = "".join(ch for ch in p.pattern.lower() if ch.isalnum())
-    tags = f"#dsa #leetcode #codinginterview #algorithms #{tag} #datastructures #placementprep #beyondsyntax"
+    tags = f"#dsa #codinginterview #algorithms #{tag} #beyondsyntax"
     lv = "\n".join(f"{e} {q}" for e, q in zip(("1️⃣", "2️⃣", "3️⃣"), p.levels))
     rel = "\n".join(f"→ {r}" for r in p.related)
     caps = {"challenge": f"""DSA Challenge {n} · {p.difficulty} · {p.pattern} 🧩
@@ -151,7 +151,7 @@ Swipe for 2 hints 👉
 💬 Pick your level and answer in the comments:
 {lv}
 
-🏆 First full solve gets a shout-out on the walkthrough post. Clearest explanation picks the next challenge.
+Explain your reasoning so others can learn from it.
 
 {tags}"""}
     w1 = f"""Challenge {n}, fully explained 🧠{" (Part 1 of 2)" if n_walkthrough_parts > 1 else ""}
@@ -174,7 +174,7 @@ Swipe to see it in real life, the core concepts and a step-by-step trace.
 Same pattern, other problems:
 {rel}
 
-Plus: what interviewers ask next, and this round's winners 🏆
+Practice the follow-up questions before your next interview.
 
 💾 Save this. Part 1 (the concepts) is the post before this.
 
@@ -201,6 +201,9 @@ def render_all(pkg: DSAPackage, out: Path) -> dict:
     """Render every post. Returns {post_name: [jpg paths]} in posting order."""
     import shutil
     from .slides import split_walkthrough
+    pkg.approval_digest = None
+    pkg.approved_by = None
+    if pkg.status == "approved": pkg.status = "awaiting_approval"
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("[0-9]_*"):
         if old.is_dir():
@@ -222,7 +225,7 @@ def render_all(pkg: DSAPackage, out: Path) -> dict:
     caps = post_captions(pkg, len(parts))
     (out / "package.json").write_text(pkg.model_dump_json(indent=2), encoding="utf-8")
     (out / "posts.json").write_text(json.dumps(
-        {name: {"images": [str(p.relative_to(out)) for p in imgs], "caption": caps[name]}
+        {name: {"images": [p.relative_to(out).as_posix() for p in imgs], "caption": caps[name]}
          for name, imgs in posts.items()}, indent=2, ensure_ascii=False), encoding="utf-8")
     (out / "CAPTIONS.md").write_text(captions(pkg), encoding="utf-8")
     return posts

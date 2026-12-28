@@ -6,6 +6,7 @@ in a temporary folder, isolated mode (-I), and with no access to this project's 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -41,12 +42,19 @@ def verify(p: DSAProblem, timeout: int = 10) -> dict:
         (d / "runner.py").write_text(RUNNER, encoding="utf-8")
         try:
             proc = subprocess.run([sys.executable, "-I", "runner.py", p.function_name], cwd=d,
-                                  capture_output=True, text=True, timeout=timeout)
+                                  capture_output=True, text=True, timeout=timeout,
+                                  env={k:os.environ[k] for k in ("SYSTEMROOT","WINDIR","TEMP","TMP") if k in os.environ})
         except subprocess.TimeoutExpired:
             return {"passed": False, "summary": f"Timed out after {timeout}s (infinite loop?)", "results": []}
     if proc.returncode != 0:
         return {"passed": False, "summary": "Solution crashed: " + proc.stderr.strip()[-600:], "results": []}
-    results = json.loads(proc.stdout)
+    try:
+        results = json.loads(proc.stdout)
+        if not isinstance(results,list) or len(results)!=len(cases) or not all(
+                isinstance(r,dict) and r.get("case")==i and type(r.get("ok")) is bool for i,r in enumerate(results)):
+            raise ValueError
+    except ValueError:
+        return dict(passed=False, summary="Invalid test output", results=[])
     failed = [r for r in results if not r["ok"]]
     return {
         "passed": not failed,

@@ -1,0 +1,58 @@
+name: Approve reviewed Instagram episode
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: Folder under review
+        required: true
+        default: 001-two-snacks
+      revision:
+        description: Full commit SHA reviewed on the default branch
+        required: true
+      challenge:
+        description: Challenge in India time
+        required: true
+        default: "2027-01-01 19:00"
+      first:
+        description: First explanation in India time
+        required: true
+        default: "2027-01-03 19:00"
+      second:
+        description: Code walkthrough in India time
+        required: true
+        default: "2027-01-03 20:00"
+      approved:
+        description: I reviewed the slides and captions and approve these times
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: instagram-posting
+  cancel-in-progress: false
+jobs:
+  approve:
+    if: inputs.approved && github.ref_name == github.event.repository.default_branch && inputs.revision == github.sha
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-post.txt
+      - env:
+          EPISODE: ${{ inputs.episode }}
+          CHALLENGE: ${{ inputs.challenge }}
+          FIRST: ${{ inputs.first }}
+          SECOND: ${{ inputs.second }}
+          BS_IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/main
+        run: |
+          [[ "$EPISODE" =~ ^[0-9]{3,}-[a-z0-9-]+$ ]] || exit 1
+          python run.py dsa approve "review/$EPISODE" --by "$GITHUB_ACTOR"
+          python run.py ig schedule "review/$EPISODE" --at "$CHALLENGE" "$FIRST" "$SECOND"
+          python run.py ig publish-due --dry-run --all
+          git config user.name "beyondsyntax-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add publish data "review/$EPISODE"
+          git commit -m "Schedule reviewed $EPISODE by $GITHUB_ACTOR"
+          git push

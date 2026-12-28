@@ -1,0 +1,217 @@
+{
+  "problem": {
+    "number": 1,
+    "pattern": "Arrays & Hashing",
+    "difficulty": "Easy",
+    "title": "Two snacks. One budget.",
+    "slug": "two-snacks",
+    "hook": "You have ₹100. Which two snacks spend it exactly?",
+    "story": "Prices are listed in rupees. Return the zero-based positions of two different snacks that add up to your budget. Return an empty list if there is no match.",
+    "rules": [
+      "Use each position once",
+      "Scan left to right",
+      "Stop at the first match",
+      "Break ties by earliest start"
+    ],
+    "function_name": "snack_pair",
+    "example": {
+      "args": [
+        [
+          35,
+          60,
+          40,
+          75
+        ],
+        100
+      ],
+      "expected": [
+        1,
+        2
+      ]
+    },
+    "trap": {
+      "wrong_idea": "Search the entire list, including the current snack",
+      "why_tempting": "A ₹50 snack needs another ₹50. A search finds ₹50 straight away.",
+      "why_fails": "With [50, 70] and ₹100, the only ₹50 is the snack you just picked. You would count it twice.",
+      "trap_output": "[0, 0]"
+    },
+    "hints": [
+      "If you pick the ₹35 snack, you need ₹65. What single number would you look for after picking a ₹60 snack?",
+      "Keep a record of earlier prices and their positions. When you reach ₹40, which entry would complete the pair?"
+    ],
+    "hint_visuals": [
+      "100 - 35 = 65\n100 - 60 = ?",
+      "price   index\n 35       0\n 60       1\n\n100 - 40 = ?"
+    ],
+    "levels": [
+      "Why does one ₹50 snack fail?",
+      "Can you solve it in one pass?",
+      "Why keep the first index for each price?"
+    ],
+    "real_life": {
+      "title": "A receipt in your pocket",
+      "scenario": "At the canteen, you write down the first stall selling each snack price. A friend spots a ₹40 sandwich. You check your notes for ₹60 and find the stall you passed a minute ago.",
+      "mapping": [
+        {
+          "code": "prices[i]",
+          "life": "The current price"
+        },
+        {
+          "code": "budget - price",
+          "life": "What you still need to spend"
+        },
+        {
+          "code": "seen",
+          "life": "Your notes on earlier stalls"
+        },
+        {
+          "code": "seen[need]",
+          "life": "The first matching stall"
+        }
+      ],
+      "where_it_is_used": [
+        "Matching two credits to an invoice total",
+        "Finding two files that exactly fill a drive"
+      ]
+    },
+    "concepts": [
+      {
+        "title": "Look for the missing price",
+        "explanation": "Once you pick a snack, only one price can complete the pair. Subtract the price in front of you from the budget. That gives you a single value to look up.",
+        "visual": "35 + ? = 100\n     ? = 65"
+      },
+      {
+        "title": "Check before you record",
+        "explanation": "Store only prices from earlier positions. A match must then come from a different snack. Two ₹50 snacks can still work because the first one is already in the notes when you reach the second.",
+        "visual": "First 50   → store index 0\nSecond 50  → match index 0"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Start with empty notes",
+        "explanation": "At index 0 you need ₹65. Your notes are empty, so record ₹35. At index 1 you need ₹40. Record ₹60 because ₹40 has yet to appear.",
+        "trace": "i   price   need   result\n0     35     65    store 35\n1     60     40    store 60"
+      },
+      {
+        "title": "The third snack fits",
+        "explanation": "At index 2 the price is ₹40. Look up ₹60 and find index 1. Return those two positions. The ₹75 snack can stay on the shelf.",
+        "trace": "seen = {35: 0, 60: 1}\nneed = 100 - 40\nseen[60] = 1\nreturn [1, 2]"
+      }
+    ],
+    "key_insight": "Look up the missing price before storing the current price.",
+    "solution_code": "def snack_pair(prices, budget):\n    seen = {}\n    for i, price in enumerate(prices):\n        need = budget - price\n        if need in seen:\n            return [seen[need], i]\n        if price not in seen:\n            seen[price] = i\n    return []",
+    "time_complexity": "O(n) average",
+    "space_complexity": "O(n)",
+    "complexity_why": "Each snack needs a few dictionary operations, each constant time on average. The dictionary holds at most one entry per distinct price.",
+    "tests": [
+      {
+        "args": [
+          [],
+          100
+        ],
+        "expected": []
+      },
+      {
+        "args": [
+          [
+            50
+          ],
+          100
+        ],
+        "expected": []
+      },
+      {
+        "args": [
+          [
+            50,
+            70
+          ],
+          100
+        ],
+        "expected": []
+      },
+      {
+        "args": [
+          [
+            50,
+            50
+          ],
+          100
+        ],
+        "expected": [
+          0,
+          1
+        ]
+      },
+      {
+        "args": [
+          [
+            40,
+            40,
+            60
+          ],
+          100
+        ],
+        "expected": [
+          0,
+          2
+        ]
+      },
+      {
+        "args": [
+          [
+            5,
+            10,
+            90,
+            95
+          ],
+          100
+        ],
+        "expected": [
+          1,
+          2
+        ]
+      },
+      {
+        "args": [
+          [
+            0,
+            100
+          ],
+          100
+        ],
+        "expected": [
+          0,
+          1
+        ]
+      }
+    ],
+    "related": [
+      "Find two prices with a fixed difference",
+      "Count all pairs that meet the budget"
+    ],
+    "followups": [
+      {
+        "question": "What if prices are already sorted?",
+        "answer": "Two pointers can find any pair with constant extra space. The tie rule needs extra care."
+      },
+      {
+        "question": "How would you count every pair?",
+        "answer": "Store frequencies. Add the number of earlier matches before increasing the current price count."
+      }
+    ],
+    "level_answers": [
+      "One index cannot be used twice.",
+      "Check the complement in a dictionary before adding each price.",
+      "It breaks ties in favor of the earliest starting position."
+    ],
+    "bit_says": {
+      "cover": "Can you do it in one pass?",
+      "problem": "One snack, one index!",
+      "hint1": "Try subtraction.",
+      "hint2": "Look back, then write.",
+      "code": "Notice the order."
+    }
+  },
+  "status": "awaiting_approval"
+}

@@ -32,7 +32,9 @@ for _stream in (sys.stdout, sys.stderr):   # Windows consoles: never crash on â†
 
 from agent.config import ROOT
 from agent.pipeline import ContentPackage
-from agent.render_outputs import render_all
+def render_all(pkg, out):
+    from agent.render_outputs import render_all as render
+    return render(pkg, out)
 
 
 def _print_result(out: Path, pkg: ContentPackage, files: dict):
@@ -89,8 +91,8 @@ def _dsa_done(out, pkg, files):
     print(f"\nStatus: {pkg.status} | {pkg.verification.get('summary', '')}")
     for name, imgs in files.items():
         print(f"  {name}: {len(imgs)} slides")
-    print(f"Output: {out}\nNext: read {out / 'CAPTIONS.md'}, then schedule it:\n"
-          f"  python run.py ig schedule {out}")
+    print(f"Output: {out}\nNext: read {out / 'CAPTIONS.md'}, then approve and schedule it:\n"
+          f"  python run.py dsa approve {out} --by REVIEWER\n  python run.py ig schedule {out}")
 
 
 def cmd_dsa_next(a):
@@ -98,14 +100,12 @@ def cmd_dsa_next(a):
     st = roadmap.load()
     print(roadmap.next_label(st))
     for e in st["posted"][-5:]:
-        print(f"  posted #{e['number']:03d} {e['pattern']}: {e['title']}")
+        print(f"  scheduled #{e['number']:03d} {e['pattern']}: {e['title']}")
 
 
 def cmd_dsa_create(a):
     from agent.dsa import pipeline, roadmap
     pkg = pipeline.create(a.pattern, a.difficulty, a.problem)
-    st = roadmap.load()
-    roadmap.record(st, pkg.problem.number, pkg.problem.pattern, pkg.problem.title, pkg.problem.slug)
     out = _dsa_out(a, pkg)
     _dsa_done(out, pkg, pipeline.render_all(pkg, out))
 
@@ -116,7 +116,8 @@ def cmd_dsa_render(a):
     _, pkg = _dsa_load(a.package)
     pkg.verification = verify(pkg.problem)
     if not pkg.verification["passed"]:
-        pkg.status = "needs_human_fix"
+        sys.exit(pkg.verification["summary"])
+    if pkg.status=="draft": pkg.status="awaiting_approval"
     out = _dsa_out(a, pkg)
     _dsa_done(out, pkg, pipeline.render_all(pkg, out))
 
@@ -147,8 +148,6 @@ def cmd_dsa_import(a):
         sys.exit(f"The solution failed its tests. Paste {fix} into the same Claude chat, "
                  f"save the new reply and import it again.")
     pkg = DSAPackage(problem=prob, verification=v, status="awaiting_approval")
-    if not any(e["number"] == prob.number for e in st["posted"]):
-        roadmap.record(st, prob.number, prob.pattern, prob.title, prob.slug)
     out = _dsa_out(a, pkg)
     _dsa_done(out, pkg, pipeline.render_all(pkg, out))
 
@@ -166,11 +165,15 @@ def cmd_dsa_winners(a):
 
 def cmd_dsa_approve(a):
     from datetime import datetime, timedelta, timezone
-    path, pkg = _dsa_load(a.folder)
-    if pkg.status == "needs_human_fix" and not a.force:
-        sys.exit("This package did not pass tests/review. Fix it, then approve with --force.")
+    from agent.instagram.review import inspect_episode
+    path = Path(a.folder)/"package.json"
+    pkg, _, pkg_key, _ = inspect_episode(path.parent)
+    if not a.by.strip(): sys.exit("Reviewer required")
+    pkg.approval_digest = pkg_key
     pkg.status, pkg.approved_by = "approved", f"{a.by} @ {datetime.now(timezone.utc).isoformat()}"
     path.write_text(pkg.model_dump_json(indent=2), encoding="utf-8")
+    from agent.dsa.pipeline import captions
+    (path.parent/"CAPTIONS.md").write_text(captions(pkg), encoding="utf8")
     print(f"Approved by {a.by}.")
 
 
@@ -187,6 +190,10 @@ def cmd_ig_check(a):
     ig = _ig()
     me = ig.me()
     print(f"Connected: @{me.get('username')} ({me.get('account_type')}), id {me.get('user_id')}")
+    import os
+    handle=os.getenv("BS_INSTAGRAM_HANDLE","").lstrip("@")
+    if not handle or handle.lower()!=me["username"].lower():
+        sys.exit("Set BS_INSTAGRAM_HANDLE to the expected account")
     lim = ig.publishing_limit()
     print(f"Posts published via API in the last 24h: {lim.get('quota_usage', '?')} "
           f"of {lim.get('config', {}).get('quota_total', '?')}")
@@ -200,8 +207,16 @@ def cmd_ig_schedule(a):
     else:  # default: challenge tomorrow, walkthrough part(s) two days later, an hour apart
         first = queue.parse_when("tomorrow")
         times = [first] + [queue.parse_when("+3d") + timedelta(hours=i) for i in range(len(posts) - 1)]
+    if any(t <= datetime.now(queue.TZ) for t in times):
+        sys.exit("Choose future times for scheduling")
     for e in queue.schedule(Path(a.folder), times):
         print(f"  queued {e['id']} for {e['scheduled_at']} ({len(e['images'])} slides)")
+    from agent.dsa import roadmap
+    _, pkg = _dsa_load(a.folder)
+    st = roadmap.load()
+    prob = pkg.problem
+    if not any(e["number"] == prob.number for e in st["posted"]):
+        roadmap.record(st, prob.number, prob.pattern, prob.title, prob.slug)
     print("Commit and push (git add publish data && git commit -m 'schedule' && git push) "
           "so GitHub can post it.")
 
@@ -218,10 +233,14 @@ def cmd_ig_queue(a):
 
 def cmd_ig_publish_due(a):
     from agent.instagram import queue
-    if not queue.has_due():  # don't touch Instagram (or need a token) when nothing is due
+    if a.all and not a.dry_run: sys.exit("--all requires --dry-run")
+    now = datetime.max.replace(tzinfo=timezone.utc) if a.all else datetime.now(queue.TZ)
+    if not queue.has_due(now):  # don't touch Instagram (or need a token) when nothing is due
         print("Nothing due.")
         return
-    touched = queue.publish_due(None if a.dry_run else _ig(), dry_run=a.dry_run)
+    if not a.dry_run and __import__("os").getenv("BS_LIVE") != "true":
+        sys.exit("Publishing disabled")
+    touched = queue.publish_due(None if a.dry_run else _ig(), now=now, dry_run=a.dry_run)
     if not touched and not a.dry_run:
         print("Nothing due.")
     if any(e["status"] == "failed" for e in touched):
@@ -234,8 +253,7 @@ def cmd_ig_refresh(a):
         print(r["access_token"])
         return
     days = int(r.get("expires_in", 0)) // 86400
-    print(f"New token (valid ~{days} days). Update IG_ACCESS_TOKEN in .env and in GitHub Secrets:\n"
-          f"{r.get('access_token')}")
+    print(f"Token refreshed for ~{days} days. Use the refresh workflow to store it.")
 
 
 def main():
@@ -300,6 +318,7 @@ def main():
     g.set_defaults(fn=cmd_ig_queue)
     g = ig.add_parser("publish-due", help="Post everything whose time has come")
     g.add_argument("--dry-run", action="store_true")
+    g.add_argument("--all",action="store_true")
     g.set_defaults(fn=cmd_ig_publish_due)
     g = ig.add_parser("refresh-token", help="Get a fresh 60-day token")
     g.add_argument("--raw", action="store_true", help=argparse.SUPPRESS)

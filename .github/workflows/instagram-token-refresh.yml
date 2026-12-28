@@ -10,6 +10,7 @@ on:
 
 jobs:
   refresh:
+    if: github.ref_name == github.event.repository.default_branch && vars.BS_REFRESH_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +24,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::GH_PAT secret not set. Refresh the token by hand: python run.py ig refresh-token"
+            echo "::warning::GH_PAT secret not set. Rotate IG_ACCESS_TOKEN manually"
             exit 0
           fi
           NEW=$(python run.py ig refresh-token --raw)

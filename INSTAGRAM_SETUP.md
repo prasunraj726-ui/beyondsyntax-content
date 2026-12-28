@@ -1,3 +1,5 @@
+> The delivery steps below are historical. For current workflow names, approval, token handling and scheduling follow [LAUNCH.md](LAUNCH.md).
+
 # Instagram auto-posting: one-time setup (about 30 minutes)
 
 After this, posting is hands-free: you schedule an episode, push to GitHub, and GitHub

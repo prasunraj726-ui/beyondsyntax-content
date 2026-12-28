@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
+from .review import inspect_episode, fingerprint
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -26,7 +28,12 @@ def load() -> list[dict]:
 
 def save(items: list[dict]):
     QUEUE.parent.mkdir(parents=True, exist_ok=True)
-    QUEUE.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = QUEUE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(QUEUE)
+    if os.getenv("BS_CHECKPOINT") == "git":
+        for args in (["add","data/queue.json"],["commit","-m","Checkpoint Instagram queue [skip ci]"],["push"]):
+            subprocess.run(["git",*args], cwd=ROOT, check=True)
 
 
 def parse_when(text: str) -> datetime:
@@ -47,10 +54,12 @@ def parse_when(text: str) -> datetime:
 
 def schedule(folder: Path, times: list[datetime]) -> list[dict]:
     """Copy a rendered episode's JPEGs into publish/ and queue each post at its time."""
-    posts = json.loads((folder / "posts.json").read_text(encoding="utf-8"))
-    if len(times) < len(posts):
-        raise ValueError(f"This episode has {len(posts)} posts ({', '.join(posts)}); give {len(posts)} times.")
+    pkg, posts, key, hashes = inspect_episode(folder, approved=True)
+    if len(times)!=len(posts) or any(a>=b for a,b in zip(times,times[1:])):
+        raise ValueError("Specify one increasing time per post")
     items = load()
+    if any(e["id"].startswith(folder.name+":") and e["status"] in ("publishing","uncertain") for e in items):
+        raise ValueError("Resolve uncertain posts first")
     added = []
     for (name, post), when in zip(posts.items(), times):
         post_id = f"{folder.name}:{name}"
@@ -67,11 +76,12 @@ def schedule(folder: Path, times: list[datetime]) -> list[dict]:
             shutil.copy2(src, dest / src.name)
             rel.append(str((dest / src.name).relative_to(ROOT)).replace(os.sep, "/"))
         items = [i for i in items if i["id"] != post_id]
-        entry = {"id": post_id, "images": rel, "caption": post["caption"],
+        entry = {"approved_by":pkg.approved_by,"digest":hashes[name],"order":list(posts).index(name),
+                 "episode":folder.name,"id": post_id, "images": rel, "caption": post["caption"],
                  "scheduled_at": when.isoformat(), "status": "pending"}
         items.append(entry)
         added.append(entry)
-    items.sort(key=lambda i: i["scheduled_at"])
+    items.sort(key=lambda i: datetime.fromisoformat(i["scheduled_at"]))
     save(items)
     return added
 
@@ -85,6 +95,8 @@ def image_urls(entry: dict) -> list[str]:
 
 def has_due(now: datetime | None = None) -> bool:
     now = now or datetime.now(TZ)
+    if any(e["status"] in ("publishing","uncertain") for e in load()):
+        raise RuntimeError("Reconcile unresolved posts before continuing")
     return any(e["status"] == "pending" and datetime.fromisoformat(e["scheduled_at"]) <= now for e in load())
 
 
@@ -97,20 +109,35 @@ def publish_due(ig, now: datetime | None = None, dry_run: bool = False, log=prin
         if entry["status"] != "pending" or datetime.fromisoformat(entry["scheduled_at"]) > now:
             continue
         log(f"→ {entry['id']} (scheduled {entry['scheduled_at']})")
+        if not entry.get("approved_by") or not entry.get("digest"):
+            raise ValueError("Missing approval")
+        paths = [ROOT / f for f in entry["images"]]
+        if any(not p.resolve().is_relative_to(PUBLISH_DIR.resolve()) for p in paths):
+            raise ValueError("Invalid image path")
+        if entry["digest"] != fingerprint(paths,entry["caption"]):
+            raise ValueError("Changed content requires fresh approval")
+        urls = image_urls(entry)
         if dry_run:
-            log("    dry run: would publish " + ", ".join(image_urls(entry)[:2]) + " ...")
+            log(f"    verified {len(urls)} slides, no network calls")
+            touched.append(entry)
             continue
-        entry["attempts"] = entry.get("attempts", 0) + 1
+        if any(e.get("episode")==entry["episode"] and e["order"]<entry["order"] and
+               e["status"]!="published" for e in items):
+            raise RuntimeError("Earlier post incomplete")
+        if os.getenv("BS_LIVE") != "true":
+            raise RuntimeError("Publishing disabled")
+        expected = os.environ["BS_INSTAGRAM_HANDLE"].lstrip("@").lower()
+        if not expected or ig.me()["username"].lower()!=expected:
+            raise ValueError("Unexpected Instagram account")
+        entry["status"]="publishing"
+        save(items)  # push before sending anything to Instagram
         try:
-            result = ig.publish_carousel(image_urls(entry), entry["caption"], log=log)
-            entry.update(status="published", published_at=datetime.now(TZ).isoformat(), **result)
-            entry.pop("error", None)
-            log(f"    ✓ published: {result.get('permalink')}")
-        except Exception as e:  # keep going with other posts; retry next run (max 3 tries)
-            entry["error"] = str(e)[:500]
-            if entry["attempts"] >= 3:
-                entry["status"] = "failed"
-            log(f"    ✗ {e}")
+            result=ig.publish_carousel(urls,entry["caption"],log=log)
+        except Exception as exc:
+            entry.update(status="uncertain",error=type(exc).__name__)
+            save(items)
+            raise RuntimeError("Check Instagram manually before retrying") from None
+        entry.update(status="published",published_at=datetime.now(TZ).isoformat(),**result)
+        save(items)
         touched.append(entry)
-        save(items)          # save after every post so a crash can't cause a double post
     return touched

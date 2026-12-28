@@ -1,43 +1,15 @@
 # BeyondSyntax Content Agent
 
-## Start here: DSA posts on Instagram, posted automatically
+## Instagram launch
 
-No API key needed. You generate content with the free claude.ai chat, the agent tests the code
-and draws the slides, and GitHub posts them on schedule.
+Read [LAUNCH.md](LAUNCH.md) first. Review the exact JPEGs and posts.json in
+[episode 001](review/001-two-snacks). Only a reviewed snapshot may be scheduled.
+Live delivery defaults to disabled. Use the GitHub review workflow for scheduling.
 
-```bash
-pip install -r requirements.txt
-cp .env.example .env                       # set BS_INSTAGRAM_HANDLE=@yourhandle
-
-python run.py dsa prompt                   # 1. writes prompts/next_prompt.md → paste into claude.ai
-python run.py dsa import reply.json        # 2. save Claude's reply as reply.json → tested + rendered
-python run.py ig schedule output/dsa/001-<slug>   # 3. queue: challenge tomorrow, walkthrough 2 days later
-git add publish data && git commit -m "Schedule #001" && git push          # 4. GitHub posts it
-```
-
-One-time setup for auto-posting (Instagram professional account, Meta token, GitHub):
-**[INSTAGRAM_SETUP.md](INSTAGRAM_SETUP.md)**.
-
-Each episode becomes **3 Instagram posts**: the challenge (5 slides), walkthrough Part 1, which explains
-it (up to 10), and walkthrough Part 2, which codes it (up to 10). Instagram's API allows at most
-10 slides per carousel.
-
-| Command | What it does |
-|---|---|
-| `dsa next` | What the roadmap says to post next |
-| `dsa prompt [--pattern X] [--difficulty Medium] [--problem "..."]` | Prompt for claude.ai (no API key) |
-| `dsa import reply.json` | Validate, test the solution, render all posts. If tests fail, writes `prompts/fix_prompt.md` to paste back |
-| `dsa create` | Same as prompt+import in one step, **if** you add an ANTHROPIC_API_KEY later |
-| `dsa winners <folder> --first @a --clearest @b --boss @c` | Put winners on the walkthrough |
-| `ig check` | Test your Instagram token, show quota |
-| `ig schedule <folder> [--at T1 T2 T3]` | Queue an episode's posts (times: `"2026-12-05 19:00"`, `tomorrow`, `+3d`, `now`) |
-| `ig queue` | Show what's scheduled / published / failed |
-| `ig publish-due [--dry-run]` | Post what's due (GitHub runs this every 30 minutes) |
-| `ig refresh-token` | New 60-day token (GitHub can do this monthly for you) |
-
-> The website and LinkedIn parts below are on hold but still work.
-
----
+Local DSA creation, import and rendering execute the supplied Python solution.
+Use only reviewed code on an isolated machine without credentials.
+For the template, run `python run.py dsa render examples/001-two-snacks.json`.
+Place the resulting numbered folder under review/ for a new episode.
 
 ## General mode (all platforms)
 

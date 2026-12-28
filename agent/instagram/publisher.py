@@ -42,6 +42,7 @@ def _http(method: str, url: str, params: dict) -> dict:
             msg = f"{err.get('message')} (code {err.get('code')}, subcode {err.get('error_subcode')})"
         except ValueError:
             msg = body[:300]
+        msg = msg.replace(params["access_token"], "[redacted]")
         raise InstagramError(f"HTTP {e.code} on {url.split('?')[0]}: {msg}") from None
 
 

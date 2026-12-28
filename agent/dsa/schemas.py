@@ -56,7 +56,7 @@ class DSAProblem(BaseModel):
     pattern: str = Field(description="e.g. 'Two Pointers', 'Sliding Window'")
     difficulty: Literal["Easy", "Medium", "Hard"]
     title: str = Field(description="Catchy, max 7 words, e.g. 'Find the duplicate. No extra space.'")
-    slug: str
+    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")
     hook: str = Field(description="Cover-slide question, max 12 words, creates curiosity honestly.")
     story: str = Field(description="The problem in your own words, 25-45 words. Never copy LeetCode text.")
     rules: list[str] = Field(min_length=1, max_length=4, description="Constraints, each max 32 chars.")
@@ -95,4 +95,5 @@ class DSAPackage(BaseModel):
     verification: dict = {}
     reviews: list = []
     winners: Winners = Winners()
+    approval_digest: Optional[str] = None
     approved_by: Optional[str] = None

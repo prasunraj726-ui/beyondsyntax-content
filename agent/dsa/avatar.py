@@ -9,7 +9,7 @@ import math
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from ..config import BRAND
+BRAND = dict(accent="#2563EB", accent2="#609CFF", warn="#FFB523")
 
 SS = 4          # supersampling factor
 BASE = 400      # design grid
