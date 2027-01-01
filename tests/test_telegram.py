@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
+from agent import day_one
 from agent.daily_review import Review, IST, state_path, read_state, may_publish
 from agent.instagram import queue
 from agent.telegram_bot import Bot, TelegramError
@@ -65,6 +66,87 @@ class DailyTests(TestCase):
         r=Review(self.bot,self.at(h,m,d),trial)
         r.run()
         return r.s
+
+    def approve_launch(self):
+        self.bot.press("approve", self.tick())
+        self.tick(16)
+
+    def test_launch_watcher(self):
+        self.bot.press("approve", self.tick())
+        with patch.object(day_one, "Bot", return_value=self.bot), patch.object(day_one, "now", return_value=self.at(16)), \
+                patch.object(day_one.subprocess, "run") as save, patch.object(day_one.time, "sleep", side_effect=AssertionError):
+            self.assertTrue(day_one.poll(day_one.HANDOFF))
+            self.assertEqual(save.call_count, 2)
+            self.assertEqual(day_one.decision(), "approved")
+            self.assertEqual(day_one.checked_post()["id"], "001-dsa150:daily")
+            self.assertTrue(day_one.poll(day_one.TARGET))
+            self.assertEqual(save.call_count, 2)
+
+    def test_launch_only_after_7_and_once(self):
+        self.approve_launch()
+        with patch.object(day_one, "Instagram") as client, patch.object(day_one, "now") as clock, \
+                patch.object(day_one, "wait_until") as wait:
+            clock.return_value = self.at(18, 51)
+            ig = client.return_value
+            ig.me.return_value = {"username":"test"}
+            ig.prepare_carousel.return_value = "prepared"
+            def advance(at):
+                self.assertEqual(at, self.at(19))
+                ig.prepare_carousel.assert_called_once()
+                ig.publish_prepared.assert_not_called()
+                clock.return_value = at
+            def publish(parent):
+                self.assertEqual(clock(), self.at(19))
+                self.assertEqual(queue.load()[0]["status"], "publishing")
+                return {"media_id":"123"}
+            wait.side_effect = advance
+            ig.publish_prepared.side_effect = publish
+            day_one.deliver()
+            self.assertEqual(queue.load()[0]["status"], "published")
+            with self.assertRaises(RuntimeError):
+                day_one.deliver()
+            ig.publish_prepared.assert_called_once_with("prepared")
+
+    def test_launch_blocks_invalid_inputs(self):
+        self.approve_launch()
+        with patch.object(day_one, "Instagram") as client, patch.object(day_one, "now") as clock:
+            for at in (self.at(18, 47), self.at(19, 5), self.at(19, d=2)):
+                clock.return_value = at
+                with self.assertRaises(RuntimeError):
+                    day_one.deliver()
+            clock.return_value = self.at(18, 55)
+            with patch.dict(os.environ, TELEGRAM_REVIEWER_IDS="12"):
+                with self.assertRaises(RuntimeError):
+                    day_one.deliver()
+            client.assert_not_called()
+            client.return_value.me.return_value = {"username":"wrong"}
+            with self.assertRaises(ValueError):
+                day_one.deliver()
+            entry = queue.load()[0]
+            queue.save([dict(entry, caption="changed")])
+            with self.assertRaises(ValueError):
+                day_one.deliver()
+            queue.save([entry, dict(entry, id="other")])
+            with self.assertRaises(RuntimeError):
+                day_one.deliver()
+            client.return_value.prepare_carousel.assert_not_called()
+
+    def test_launch_rechecks_before_sending(self):
+        self.approve_launch()
+        with patch.object(day_one, "Instagram") as client, patch.object(day_one, "now") as clock, \
+                patch.object(day_one, "wait_until") as wait:
+            clock.return_value = self.at(18, 55)
+            client.return_value.me.return_value = {"username":"test"}
+            with self.assertRaises(RuntimeError):
+                day_one.deliver()  # simulated premature wakeup
+            def revoke(at):
+                clock.return_value = at
+                os.environ["BS_TELEGRAM_ENABLED"] = "false"
+            wait.side_effect = revoke
+            with self.assertRaises(RuntimeError):
+                day_one.deliver()
+            client.return_value.publish_prepared.assert_not_called()
+            self.assertEqual(queue.load()[0]["status"], "pending")
 
     def test_end_to_end(self):
         self.tick(9,0)

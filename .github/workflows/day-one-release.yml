@@ -1,0 +1,66 @@
+name: Day 1 Instagram release
+# Queue separately so repository secrets added during review are available.
+on:
+  workflow_run:
+    workflows: ["Day 1 review and timer"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    if: >-
+      github.repository == 'prasunraj726-ui/beyondsyntax-content' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      vars.BS_TELEGRAM_ENABLED == 'true' && vars.BS_LIVE != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: instagram-posting
+      cancel-in-progress: false
+    env:
+      BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE }}
+      BS_TELEGRAM_ENABLED: ${{ vars.BS_TELEGRAM_ENABLED }}
+      BS_TIMEZONE: Asia/Kolkata
+      BS_IG_API_VERSION: ${{ vars.BS_IG_API_VERSION || 'v26.0' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-post.txt
+      - name: Install delivery dependencies
+        run: |
+          pip install -r requirements-post.txt
+          git config user.name "beyondsyntax-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Require Telegram approval
+        id: decision
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: python -u -m agent.day_one review
+      - name: Prepare five slides and publish Day 1 at 19h00 IST
+        if: steps.decision.outputs.approved == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          BS_CHECKPOINT: git
+          BS_LIVE: 'true'
+        run: |
+          export BS_IMAGE_BASE_URL="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)"
+          python -u -m agent.day_one deliver
+      - name: Report the recorded outcome privately
+        if: always() && steps.decision.outputs.approved == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: |
+          python -m agent.day_one notify
+          bash .github/save-review.sh

@@ -91,6 +91,11 @@ class Instagram:
 
     def publish_carousel(self, image_urls: list[str], caption: str, alt_texts: list[str] | None = None,
                          log=print) -> dict:
+        parent = self.prepare_carousel(image_urls, caption, alt_texts, log)
+        return self.publish_prepared(parent)
+
+    def prepare_carousel(self, image_urls: list[str], caption: str,
+                         alt_texts: list[str] | None = None, log=print) -> str:
         if not 2 <= len(image_urls) <= 10:
             raise InstagramError(f"A carousel needs 2-10 images, got {len(image_urls)}.")
         if len(caption) > 2200:
@@ -109,6 +114,10 @@ class Instagram:
         parent = self._call("POST", f"{ig_id}/media", media_type="CAROUSEL",
                             children=",".join(children), caption=caption)["id"]
         self._wait(parent)
+        return parent
+
+    def publish_prepared(self, parent: str) -> dict:
+        ig_id = self.me()["user_id"]
         media_id = self._call("POST", f"{ig_id}/media_publish", creation_id=parent)["id"]
         # The post is live now. Nothing after this line may raise, or a retry would post it twice.
         try:

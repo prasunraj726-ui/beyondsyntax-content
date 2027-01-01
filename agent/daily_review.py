@@ -60,15 +60,20 @@ def may_publish(entry, now):
     """A legacy batch, expired review, changed schedule or wrong account cannot authorize a daily."""
     if not entry.get("episode","").endswith("-dsa150") and not entry["id"].endswith(":daily"):
         return os.getenv("BS_TELEGRAM_ENABLED")!="true"
+    local = now.astimezone(IST)
+    return local.time() >= time(19) and approved_daily(entry, local.date())
+
+
+def approved_daily(entry, day):
+    """Check the approved draft independently of the publication clock."""
     if os.getenv("BS_TELEGRAM_ENABLED")!="true":
         return False
     state=read_state(os.environ["TELEGRAM_BOT_TOKEN"]).get("daily",{})
-    local=now.astimezone(IST)
     return (state.get("status")=="approved" and state["reviewer"] in reviewers()
-            and state["date"]==str(local.date()) and state["handle"]==settings()
+            and state["date"]==str(day) and state["handle"]==settings()
             and entry["id"]==season.slug(state["day"])+":daily"
             and entry["scheduled_at"]==state["at"] and state["fingerprint"]==entry["digest"]
-            and entry.get("review")==state["nonce"] and local.time()>=time(19))
+            and entry.get("review")==state["nonce"])
 
 
 def draft(s, root):
