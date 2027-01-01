@@ -1,0 +1,51 @@
+name: Refresh Cognisyntax Day 1 review
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/cognisyntax-review.yml]
+permissions:
+  contents: write
+concurrency:
+  group: instagram-posting
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'prasunraj726-ui/beyondsyntax-content' && vars.BS_TELEGRAM_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      BS_TELEGRAM_ENABLED: ${{ vars.BS_TELEGRAM_ENABLED }}
+      BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE }}
+      BS_TIMEZONE: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-post.txt
+      - name: Check Day 1 and account before refreshing the review
+        run: |
+          pip install -r requirements-post.txt
+          git config user.name "beyondsyntax-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python - <<'PY'
+          from agent.day_one import TARGET, HANDOFF, now
+          from agent.daily_review import settings
+          if settings() != 'cogni_syntax' or now().date() != TARGET.date() or now() >= HANDOFF:
+              raise SystemExit('Outside the Cognisyntax review window')
+          PY
+      - name: Refresh Telegram preview and retire the previous approval
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: |
+          python -m agent.daily_review daily
+          bash .github/save-review.sh
+      - name: Collect new decision before the existing release timer
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: python -u -m agent.day_one watch

@@ -19,11 +19,19 @@ REVIEW_MODEL = os.getenv("BS_REVIEW_MODEL", "claude-opus-5-5")
 PASS_THRESHOLD = int(os.getenv("BS_PASS_THRESHOLD", "80"))
 MAX_REVISIONS = int(os.getenv("BS_MAX_REVISIONS", "2"))
 
+def configured_handle():
+    """Migrate the retired handle while older Actions settings still reference it."""
+    handle = os.getenv("BS_INSTAGRAM_HANDLE", "").strip()
+    if handle.lstrip("@").lower() == "beyondsyntaxandaibyrini":
+        return "@cogni_syntax"
+    return handle
+
+
 BRAND = {
-    "name": os.getenv("BS_BRAND_NAME", "BeyondSyntax"),
-    "handle": os.getenv("BS_INSTAGRAM_HANDLE", "@beyondsyntaxandaibyrini"),
-    "website": os.getenv("BS_WEBSITE_URL", "https://beyondsyntax.example"),
-    # Colours taken from the BeyondSyntax infographic.
+    "name": os.getenv("BS_BRAND_NAME", "Cognisyntax"),
+    "handle": configured_handle() or "@cogni_syntax",
+    "website": os.getenv("BS_WEBSITE_URL", "https://cognisyntax.example"),
+    # Colours taken from the Cognisyntax infographic.
     "bg": "#0B1023",
     "panel": "#151B36",
     "ink": "#F5F6FB",

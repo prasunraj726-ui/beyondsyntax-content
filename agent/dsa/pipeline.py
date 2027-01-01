@@ -76,7 +76,7 @@ def captions(pkg: DSAPackage) -> str:
     p = pkg.problem
     n = f"#{p.number:03d}"
     tag = p.pattern.lower().replace(" & ", "").replace(" ", "").replace(":", "").replace("/", "")
-    tags = f"#dsa #codinginterview #algorithms #{tag} #beyondsyntax"
+    tags = f"#dsa #codinginterview #algorithms #{tag} #Cognisyntax"
     lv = "\n".join(f"{e} {q}" for e, q in zip(("1️⃣", "2️⃣", "3️⃣"), p.levels))
     rel = "\n".join(f"→ {r}" for r in p.related)
     va = "\n".join(f"- L{i}: {a}" for i, a in enumerate(p.level_answers, 1))
@@ -137,7 +137,7 @@ def post_captions(pkg: DSAPackage, n_walkthrough_parts: int) -> dict[str, str]:
     p = pkg.problem
     n = f"#{p.number:03d}"
     tag = "".join(ch for ch in p.pattern.lower() if ch.isalnum())
-    tags = f"#dsa #codinginterview #algorithms #{tag} #beyondsyntax"
+    tags = f"#dsa #codinginterview #algorithms #{tag} #Cognisyntax"
     lv = "\n".join(f"{e} {q}" for e, q in zip(("1️⃣", "2️⃣", "3️⃣"), p.levels))
     rel = "\n".join(f"→ {r}" for r in p.related)
     caps = {"challenge": f"""DSA Challenge {n} · {p.difficulty} · {p.pattern} 🧩

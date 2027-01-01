@@ -38,7 +38,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
-          BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE || '@beyondsyntaxandaibyrini' }}
+          BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE || '@cogni_syntax' }}
           BS_LIVE: "false"
         run: |
           python - <<'PY'
@@ -61,7 +61,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
-          BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE || '@beyondsyntaxandaibyrini' }}
+          BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE || '@cogni_syntax' }}
           BS_LIVE: "false"
         run: |
           python - <<'PY'

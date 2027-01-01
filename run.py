@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BeyondSyntax content agent.
+"""Cognisyntax content agent.
 
 Examples
   python run.py create "Why your RAG chatbot answers with outdated policies" --track ai_engineering
@@ -212,8 +212,8 @@ def cmd_ig_check(a):
     ig = _ig()
     me = ig.me()
     print(f"Connected: @{me.get('username')} ({me.get('account_type')}), id {me.get('user_id')}")
-    import os
-    handle=os.getenv("BS_INSTAGRAM_HANDLE","").lstrip("@")
+    from agent.config import configured_handle
+    handle=configured_handle().lstrip("@")
     if not handle or handle.lower()!=me["username"].lower():
         sys.exit("Set BS_INSTAGRAM_HANDLE to the expected account")
     lim = ig.publishing_limit()
@@ -284,7 +284,7 @@ def cmd_ig_refresh(a):
 
 
 def main():
-    p = argparse.ArgumentParser(description="BeyondSyntax content agent")
+    p = argparse.ArgumentParser(description="Cognisyntax content agent")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("create", help="Generate a full content package from a topic")

@@ -394,7 +394,7 @@ def _header(d, idx, total, series):
         d.line([(M+x,50+y) for x,y in pts],fill="white",width=4)
     face=font("bold",36)
     name=BRAND["name"]
-    left=name.removesuffix("Syntax")
+    left=name[:-6] if name.lower().endswith("syntax") else name
     d.text((M+75,55),left,font=face,fill=INK)
     d.text((M+75+face.getlength(left),55),name[len(left):],font=face,fill=blue)
     d.line((M,137,W-M,137),fill=LINE,width=2)

@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from ..config import ROOT
+from ..config import ROOT, configured_handle
 
 QUEUE = ROOT / "data" / "queue.json"
 PUBLISH_DIR = ROOT / "publish"          # committed to GitHub so Instagram can fetch the images
@@ -135,7 +135,7 @@ def publish_due(ig, now: datetime | None = None, dry_run: bool = False, log=prin
             raise RuntimeError("Earlier post incomplete")
         if os.getenv("BS_LIVE") != "true":
             raise RuntimeError("Publishing disabled")
-        expected = os.environ["BS_INSTAGRAM_HANDLE"].lstrip("@").lower()
+        expected = configured_handle().lstrip("@").lower()
         if not expected or ig.me()["username"].lower()!=expected:
             raise ValueError("Unexpected Instagram account")
         entry["status"]="publishing"

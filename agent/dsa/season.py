@@ -70,7 +70,7 @@ def caption(r):
     return (f"Day {n}/150 · {r['title']}\n\n{r['question']}\n\n"
             "Write a prediction and rate your confidence before you swipe.\n\n"
             f"Practice · {r['practice']}\n\n{revisit}\n\n{follow}\n\n"
-            "#BeyondSyntax #150DaysOfDSA #CodingInterview #ProblemSolving")
+            "#Cognisyntax #150DaysOfDSA #CodingInterview #ProblemSolving")
 
 
 def deck(r):

@@ -1,4 +1,4 @@
-"""'Bit', the BeyondSyntax mascot: an original robot drawn entirely in code.
+"""'Bit', the Cognisyntax mascot: an original robot drawn entirely in code.
 
 Moods: curious, thinking, hint, shocked, aha, celebrate.
 Drawn at 4x and downsampled for smooth edges.

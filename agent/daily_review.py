@@ -9,6 +9,7 @@ import sys
 import tempfile
 from zoneinfo import ZoneInfo
 
+from .config import configured_handle
 from .dsa import season
 from .instagram import queue
 from .instagram.review import fingerprint
@@ -50,7 +51,7 @@ def save_state(token, state):
 
 
 def settings():
-    handle = os.environ["BS_INSTAGRAM_HANDLE"].strip().lstrip("@").lower()
+    handle = configured_handle().lstrip("@").lower()
     if not handle:
         raise ValueError("Configure the Instagram account")
     return handle
@@ -268,6 +269,18 @@ class Review:
                 with tempfile.TemporaryDirectory() as temp:
                     draft(s,Path(temp))
             return
+        if s["status"] in ("pending", "approved") and s.get("handle") != settings():
+            if s["status"] == "approved" and not self.trial:
+                items = queue.load()
+                previous = [e for e in items if e.get("review") == s["nonce"]]
+                if len(previous) != 1 or previous[0]["status"] != "pending":
+                    raise RuntimeError("Check the old delivery before requesting a new review")
+                previous[0]["status"] = "superseded"
+                queue.save(items)
+            s.pop("reviewer", None)
+            s.pop("receipt", None)
+            s["status"] = "ready"
+            self.tell(f"Account changed to @{settings()}. Review the updated slides and caption below. The old approval no longer applies.")
         if s["status"]=="ready" or (s["status"] in ("pending","editing") and s["audience"]!=self.ids):
             self.preview()
             s["reminded"]=self.reminder_slot()

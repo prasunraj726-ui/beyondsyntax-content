@@ -239,6 +239,37 @@ class DailyTests(TestCase):
             self.assertEqual(self.tick(11)["status"],"pending")
         self.assertFalse(queue.load())
 
+    def test_rebrand_requires_new_preview_and_approval(self):
+        old = self.tick()
+        self.bot.press("approve", old)
+        self.tick(10)
+        former = queue.load()[0]
+        with patch.dict(os.environ, BS_INSTAGRAM_HANDLE="@beyondsyntaxandaibyrini"):
+            self.assertFalse(may_publish(former, self.at(19)))
+            fresh = self.tick(16)
+            self.assertEqual(fresh["handle"], "cogni_syntax")
+            self.assertEqual(fresh["status"], "pending")
+            self.assertNotEqual(old["nonce"], fresh["nonce"])
+            self.assertEqual(queue.load()[0]["status"], "superseded")
+            self.assertFalse(queue.has_due(self.at(19)))
+            self.assertIn("#Cognisyntax", self.bot.sent[-2][1])
+            self.bot.press("approve", old)
+            self.assertEqual(self.tick(16, 1)["status"], "pending")
+            self.bot.press("approve", fresh)
+            self.assertEqual(self.tick(16, 2)["status"], "approved")
+            self.assertEqual(len(queue.load()), 1)
+            self.assertTrue(queue.has_due(self.at(19)))
+            self.assertFalse(may_publish(former, self.at(19)))
+            self.assertEqual(day_one.checked_post()["review"], fresh["nonce"])
+
+    def test_rebrand_preserves_uncertain_delivery(self):
+        self.approve_launch()
+        queue.save([dict(queue.load()[0], status="uncertain")])
+        with patch.dict(os.environ, BS_INSTAGRAM_HANDLE="@cogni_syntax"):
+            with self.assertRaises(RuntimeError):
+                self.tick(17)
+        self.assertEqual(queue.load()[0]["status"], "uncertain")
+
     def test_trial(self):
         s=self.tick(trial=True)
         self.bot.press("approve",s)
