@@ -1,0 +1,116 @@
+name: Cognisyntax Instagram connection check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/instagram-check.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'prasunraj726-ui/beyondsyntax-content' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE }}
+      BS_IG_API_VERSION: ${{ vars.BS_IG_API_VERSION || 'v26.0' }}
+      BS_LIVE: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify the Instagram account and publishing quota using GET only
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, re
+          from agent.config import configured_handle
+          from agent.instagram.publisher import Instagram, InstagramError
+
+          def stop(reason):
+              raise SystemExit("CHECK: " + reason)
+
+          def error_code(exc):
+              match = re.search(r"\(code (\d+)", str(exc))
+              return match.group(1) if match else "unknown"
+
+          if not os.environ.get("IG_ACCESS_TOKEN", "").strip():
+              stop("secret missing")
+          if configured_handle().lstrip("@").lower() != "cogni_syntax":
+              stop("unexpected account setting")
+          ig = Instagram()
+          try:
+              user = ig.me()
+          except InstagramError as exc:
+              stop("account API error " + error_code(exc))
+          except Exception:
+              stop("account connection error")
+          if user.get("username", "").lower() != "cogni_syntax":
+              stop("account mismatch")
+          kind = user.get("account_type")
+          if kind not in ("BUSINESS", "CREATOR", "MEDIA_CREATOR"):
+              stop("professional account not verified")
+          print("CHECK: account matched " + kind)
+          if not str(user.get("user_id", "")).isdigit():
+              stop("missing publishing user ID")
+          scope = "unavailable"
+          for target in ("me", str(user["user_id"])):
+              try:
+                  permissions = ig._call("GET", target + "/permissions")["data"]
+                  if permissions:
+                      grants = {p["permission"] for p in permissions if p["status"] == "granted"}
+                      scope = "granted" if grants.intersection({"instagram_business_content_publish", "instagram_business_content_publishing"}) else "not granted"
+                      break
+              except Exception:
+                  continue
+          print("CHECK: publication scope " + scope)
+          try:
+              limit = ig.publishing_limit()
+          except InstagramError as exc:
+              stop("quota API error " + error_code(exc))
+          except Exception:
+              stop("quota connection error")
+          used = limit.get("quota_usage")
+          cap = (limit.get("config") or {}).get("quota_total")
+          if type(used) != int or type(cap) != int:
+              stop("quota unconfirmed")
+          print(f"CHECK: API quota {used}/{cap}")
+          if used >= cap:
+              stop("quota exhausted")
+          if scope == "not granted":
+              stop("publishing permission missing")
+          PY
+      - name: Install offline review dependencies
+        if: "!cancelled() && vars.BS_TELEGRAM_ENABLED == 'true'"
+        run: python -m pip install -r requirements-post.txt
+      - name: Check Day 1 approval and five public JPEGs without publishing
+        if: "!cancelled() && vars.BS_TELEGRAM_ENABLED == 'true'"
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+          BS_TELEGRAM_ENABLED: ${{ vars.BS_TELEGRAM_ENABLED }}
+          RELEASE_DISABLED: ${{ vars.BS_LIVE == 'false' }}
+          BS_IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.request import urlopen
+          from agent.day_one import TARGET, checked_post, now
+          from agent.instagram import queue
+          if now().date() != TARGET.date() or now() >= TARGET:
+              print("CHECK: outside Day 1 preflight window")
+              raise SystemExit(0)
+          if os.environ["RELEASE_DISABLED"] == "true":
+              raise SystemExit("CHECK: release disabled")
+          entry = checked_post()
+          print("CHECK: Day 1 approval valid")
+          for path, url in zip(entry["images"], queue.image_urls(entry)):
+              with urlopen(url, timeout=30) as image:
+                  if image.read(8000001) != (queue.ROOT / path).read_bytes():
+                      raise SystemExit("CHECK: JPEG mismatch")
+          print("CHECK: five public JPEGs matched")
+          PY
