@@ -1,4 +1,4 @@
-# Instagram tokens expire after 60 days. This refreshes yours on the 1st of every month
+# Only for long-lived direct Instagram Login tokens. This refreshes yours on the 1st of every month
 # and saves the new one into the IG_ACCESS_TOKEN secret. Needs a GH_PAT secret
 # (fine-grained token with "Secrets: Read and write" on this repo). See INSTAGRAM_SETUP.md.
 name: Refresh Instagram token
@@ -10,7 +10,7 @@ on:
 
 jobs:
   refresh:
-    if: github.ref_name == github.event.repository.default_branch && vars.BS_REFRESH_ENABLED == 'true'
+    if: github.ref_name == github.event.repository.default_branch && vars.BS_REFRESH_ENABLED == 'true' && vars.BS_IG_LOGIN == 'instagram'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +20,7 @@ jobs:
       - run: pip install --quiet pydantic Pillow Jinja2 python-dotenv tzdata
       - name: Refresh and store
         env:
+          BS_IG_LOGIN: ${{ vars.BS_IG_LOGIN || 'unified' }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |

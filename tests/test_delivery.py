@@ -25,7 +25,7 @@ class Delivery(unittest.TestCase):
         self.start=datetime(2027,1,1,19,tzinfo=q.TZ)
         self.times=[self.start+timedelta(hours=h) for h in (0,48,49)]
         self.sent=[]
-        self.ig=Instagram("fake",transport=self.transport,sleep=lambda _:None)
+        self.ig=Instagram("fake",login="instagram",transport=self.transport,sleep=lambda _:None)
 
     def transport(self,method,url,params):
         self.sent.append((url,params))

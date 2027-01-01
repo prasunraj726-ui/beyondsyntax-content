@@ -24,6 +24,7 @@ jobs:
       BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE }}
       BS_TELEGRAM_ENABLED: ${{ vars.BS_TELEGRAM_ENABLED }}
       BS_TIMEZONE: Asia/Kolkata
+      BS_IG_LOGIN: ${{ vars.BS_IG_LOGIN || 'unified' }}
       BS_IG_API_VERSION: ${{ vars.BS_IG_API_VERSION || 'v26.0' }}
     steps:
       - uses: actions/checkout@v4

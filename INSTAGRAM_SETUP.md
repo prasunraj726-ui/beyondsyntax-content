@@ -1,3 +1,15 @@
+# Cognisyntax Instagram connection
+
+The hosted workflows default to Meta Unified Login. Keep the token in the GitHub Actions repository secret `IG_ACCESS_TOKEN` and set `BS_INSTAGRAM_HANDLE` to `@cogni_syntax`. Never put the token into a commit, issue, screenshot or chat. The repository variable `BS_IG_LOGIN` may be omitted or set to `unified`.
+
+Run **Cognisyntax Instagram connection check** on main after changing the token. It uses GET requests to check that the assigned Instagram accounts include exactly one match, the token has `instagram_content_publish`, and quota remains. Before the Day 1 release it also verifies the Telegram approval and compares all five publicly served images with their approved files. The check never publishes or switches on recurring delivery.
+
+For Unified Login, rotate the token through Meta and update the same secret. The legacy refresh action only runs for an explicitly configured direct Instagram login. For the daily approval workflow see [Telegram review](TELEGRAM.md).
+
+## Archived direct Instagram Login instructions
+
+The following setup is separate from Unified Login. It requires `BS_IG_LOGIN=instagram` and a compatible direct Instagram Login token.
+
 > The delivery steps below are historical. For current workflow names, approval, token handling and scheduling follow [LAUNCH.md](LAUNCH.md).
 
 # Instagram auto-posting: one-time setup (about 30 minutes)

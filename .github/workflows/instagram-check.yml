@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 8
     env:
       BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE }}
+      BS_IG_LOGIN: ${{ vars.BS_IG_LOGIN || 'unified' }}
       BS_IG_API_VERSION: ${{ vars.BS_IG_API_VERSION || 'v26.0' }}
       BS_LIVE: 'false'
     steps:
@@ -42,88 +43,25 @@ jobs:
               stop("secret missing")
           if configured_handle().lstrip("@").lower() != "cogni_syntax":
               stop("unexpected account setting")
-          import json
-          from urllib.error import HTTPError
-          from urllib.request import Request, urlopen
-          raw = os.environ["IG_ACCESS_TOKEN"]
-          token = raw.strip()
-          if raw != token:
-              print("CHECK: surrounding whitespace")
-          if token.startswith(("IG_ACCESS_TOKEN=", "Bearer ", "'", '"')) or any(c.isspace() for c in token):
-              stop("unexpected token formatting")
-          ig = Instagram(token)
-          def meta(path):
-              url = "https://graph.facebook.com/v26.0/" + path
-              try:
-                  with urlopen(Request(url, headers={"Authorization": "Bearer " + token}), timeout=35) as res:
-                      return json.load(res)
-              except HTTPError as err:
-                  try:
-                      error = json.loads(err.read())["error"]
-                      code, sub = int(error["code"]), int(error.get("error_subcode") or 0)
-                      print(f"CHECK: Meta error {code}/{sub}")
-                  except Exception:
-                      print("CHECK: Meta request failed")
-              except Exception:
-                  print("CHECK: Meta connection error")
-              return {}
-
-          def diagnose():
-              response = meta("me/assigned_instagram_accounts?fields=id,username")
-              candidates = response.get("data", [])
-              if not candidates:
-                  fallback = meta("me/accounts?fields=instagram_business_account{id,username}")
-                  candidates = [p["instagram_business_account"] for p in fallback.get("data", []) if p.get("instagram_business_account")]
-                  if candidates:
-                      print("CHECK: Page login")
-              else:
-                  print("CHECK: Unified login")
-              matches = [row for row in candidates if row.get("username","").lower() == "cogni_syntax"]
-              if not matches:
-                  stop("no matching Instagram asset")
-              print("CHECK: Meta account matched")
-              uid = matches[0]["id"]
-              if not str(uid).isdigit():
-                  stop("missing publishing user ID")
-              grants = meta("me/permissions").get("data", [])
-              if grants:
-                  keys = {p["permission"] for p in grants if p["status"] == "granted"}
-                  print("CHECK: publication scope " + ("granted" if "instagram_content_publish" in keys else "not granted"))
-              data = meta(f"{uid}/content_publishing_limit?fields=quota_usage,config").get("data", [])
-              if data:
-                  used = data[0].get("quota_usage")
-                  cap = data[0].get("config", {}).get("quota_total")
-                  if type(used) == type(cap) == int:
-                      print(f"CHECK: API quota {used}/{cap}")
-              stop("alternate API required")
-
+          ig = Instagram()
           try:
               user = ig.me()
           except InstagramError as exc:
-              if error_code(exc) == "190":
-                  diagnose()
               stop("account API error " + error_code(exc))
           except Exception:
               stop("account connection error")
-          if user.get("username", "").lower() != "cogni_syntax":
+          if user["username"].lower() != "cogni_syntax":
               stop("account mismatch")
-          kind = user.get("account_type")
-          if kind not in ("BUSINESS", "CREATOR", "MEDIA_CREATOR"):
-              stop("professional account not verified")
-          print("CHECK: account matched " + kind)
-          if not str(user.get("user_id", "")).isdigit():
-              stop("missing publishing user ID")
-          scope = "unavailable"
-          for target in ("me", str(user["user_id"])):
-              try:
-                  permissions = ig._call("GET", target + "/permissions")["data"]
-                  if permissions:
-                      grants = {p["permission"] for p in permissions if p["status"] == "granted"}
-                      scope = "granted" if grants.intersection({"instagram_business_content_publish", "instagram_business_content_publishing"}) else "not granted"
-                      break
-              except Exception:
-                  continue
-          print("CHECK: publication scope " + scope)
+          print("CHECK: Meta account matched")
+          try:
+              granted = ig.can_publish()
+          except InstagramError as exc:
+              stop("permission API error " + error_code(exc))
+          except Exception:
+              stop("permission connection error")
+          if not granted:
+              stop("publishing permission missing")
+          print("CHECK: publication scope granted")
           try:
               limit = ig.publishing_limit()
           except InstagramError as exc:
@@ -137,8 +75,6 @@ jobs:
           print(f"CHECK: API quota {used}/{cap}")
           if used >= cap:
               stop("quota exhausted")
-          if scope == "not granted":
-              stop("publishing permission missing")
           PY
       - name: Install offline review dependencies
         if: "!cancelled() && vars.BS_TELEGRAM_ENABLED == 'true'"

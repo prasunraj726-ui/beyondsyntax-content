@@ -211,11 +211,13 @@ def _ig():
 def cmd_ig_check(a):
     ig = _ig()
     me = ig.me()
-    print(f"Connected: @{me.get('username')} ({me.get('account_type')}), id {me.get('user_id')}")
     from agent.config import configured_handle
     handle=configured_handle().lstrip("@")
     if not handle or handle.lower()!=me["username"].lower():
         sys.exit("Set BS_INSTAGRAM_HANDLE to the expected account")
+    print(f"Connected: @{handle} ({ig.login} login)")
+    if ig.login == "unified" and not ig.can_publish():
+        sys.exit("Publishing permission missing")
     lim = ig.publishing_limit()
     print(f"Posts published via API in the last 24h: {lim.get('quota_usage', '?')} "
           f"of {lim.get('config', {}).get('quota_total', '?')}")
