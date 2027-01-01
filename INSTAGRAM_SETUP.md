@@ -45,7 +45,7 @@ as *Education*. Keep the account **public**: Meta only issues dashboard tokens f
 
 1. Go to **developers.facebook.com** → log in → *My Apps* → **Create app**.
 2. Use case: choose the one for **managing messaging & content on Instagram**. App type: **Business**.
-   Give it a name (e.g. *BeyondSyntax Poster*) and your email.
+   Give it a name (e.g. *Cognisyntax Poster*) and your email.
 3. In the app dashboard, open **Instagram → API setup with Instagram business login**.
 4. Under *Generate access tokens*, click **Add account**, log in with your Instagram, and allow
    the permissions (content publishing must be on).
@@ -58,7 +58,7 @@ an account you own.
 
 ```bash
 cp .env.example .env         # if you haven't already
-# open .env and paste:  IG_ACCESS_TOKEN=<your token>   and   BS_INSTAGRAM_HANDLE=@yourhandle
+# open .env and paste:  IG_ACCESS_TOKEN=<your token>   and   BS_INSTAGRAM_HANDLE=@cogni_syntax
 python run.py ig check
 ```
 
@@ -73,7 +73,7 @@ You should see `Connected: @yourhandle (BUSINESS or MEDIA_CREATOR)` and your pos
    ```bash
    git init
    git add .
-   git commit -m "BeyondSyntax content agent"
+   git commit -m "Cognisyntax content agent"
    git branch -M main
    git remote add origin https://github.com/<your-username>/beyondsyntax-content.git
    git push -u origin main

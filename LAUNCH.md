@@ -1,6 +1,6 @@
 > For January use [Telegram approval](TELEGRAM.md) and [DSA150.md](DSA150.md). The three-post schedule below is a classic example only. Do not schedule both formats together.
 
-# BeyondSyntax · Instagram launch
+# Cognisyntax · Instagram launch
 
 **Release candidate, December 2026.** No token, production approval or live queue is included.
 The launch branch is for review. Scheduling starts only on the default branch after a separately authorized merge.
@@ -15,7 +15,7 @@ GitHub checks four times per hour at minutes 03, 18, 33 and 48 UTC. Expect deliv
 
 ## Before enabling delivery
 
-1. Review all JPEGs and the three captions in [posts.json](review/001-two-snacks/posts.json). The answer key in CAPTIONS.md stays out of Instagram. The repository and its drafts are public. Check the printed handle on every slide. The current artwork uses @beyondsyntaxandaibyrini.
+1. Review all JPEGs and the three captions in [posts.json](review/001-two-snacks/posts.json). The answer key in CAPTIONS.md stays out of Instagram. The repository and its drafts are public. Check the printed handle on every slide. These sample slides carry retired branding. Use the [daily review](TELEGRAM.md) for @cogni_syntax.
 2. After authorized integration into main, allow Actions to write queue commits to main. Protect write access. Reviewers with write permission are trusted. Keep the Actions variable BS_LIVE unset or false. Set BS_INSTAGRAM_HANDLE to the expected username. Check BS_IG_API_VERSION against the version available to the Meta app before activation. The project default is v26.0.
 3. Run **Offline delivery tests**. From the reviewed main commit copy its full SHA. Run **Approve reviewed Instagram episode** on main with that SHA, the folder name, three future times and the approval box checked. A skipped job has scheduled nothing. Check data/queue.json and run **Instagram delivery → simulate**. Expect three pending entries and 19 validated files. Repeat review after any edit. A queued snapshot remains unchanged until replaced.
 4. Only after offline checks, obtain the professional creator account's Instagram Login token with publishing permission. Store it in Actions secret IG_ACCESS_TOKEN. Never commit it or paste it in chat. Run **Instagram delivery → check**. Verify the account and quota. This check cannot prove Meta will accept a real publication.

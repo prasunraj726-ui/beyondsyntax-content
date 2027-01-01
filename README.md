@@ -1,10 +1,12 @@
-# BeyondSyntax Content Agent
+# Cognisyntax Content Agent
 
 ## January 2027 · 150 days of DSA
 
+The Instagram account is **[@cogni_syntax](https://www.instagram.com/cogni_syntax/)**. The GitHub repository retains its original name so existing workflow links and image URLs stay valid.
+
 Start with [Telegram setup](TELEGRAM.md) and [the daily plan](DSA150.md). The earlier three-post example below is an optional classic format.
 
-## Instagram launch
+## Archived three-post example
 
 Read [LAUNCH.md](LAUNCH.md) first. Review the exact JPEGs and posts.json in
 [episode 001](review/001-two-snacks). Only a reviewed snapshot may be scheduled.
@@ -111,7 +113,7 @@ website/<slug>.html        ← open in a browser
 
 # DSA mode 🤖
 
-Every DSA episode is **two posts from one problem**, hosted by **Bit**, the BeyondSyntax robot mascot:
+Every DSA episode is **two posts from one problem**, hosted by **Bit**, the Cognisyntax robot mascot:
 
 | Post | Slides | What's on them |
 |---|---|---|

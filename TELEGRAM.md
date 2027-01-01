@@ -1,4 +1,4 @@
-# BeyondSyntax · Telegram review
+# Cognisyntax · Telegram review
 
 The daily series runs January 1 to May 30, 2027, India time. The launch branch contains code only. Online delivery needs a separate merge to the default branch, a dedicated Telegram bot, a reviewer list and explicit activation. Instagram has its own switch.
 
@@ -17,10 +17,12 @@ Use only the [repository Actions secrets](https://github.com/prasunraj726-ui/bey
 | --- | --- | --- |
 | TELEGRAM_BOT_TOKEN | Secret | The BotFather token |
 | TELEGRAM_REVIEWER_IDS | Secret | Your numeric private ID. For a second reviewer, use two positive IDs separated by a comma. Each must start the bot first. |
-| BS_INSTAGRAM_HANDLE | Variable | Actual account username including @, also printed on slides |
+| BS_INSTAGRAM_HANDLE | Variable | `@cogni_syntax` for Cognisyntax. This username also appears on the slides. |
 | BS_TELEGRAM_ENABLED | Variable | Start false. Set true after rehearsal to start daily reviews. |
 | BS_LIVE | Variable | Keep false until Instagram testing and release approval are complete. |
 | IG_ACCESS_TOKEN | Secret | Professional account token, needed only for the Instagram check and delivery |
+
+The agent recognizes the retired username in older repository settings and resolves it to `@cogni_syntax`. The offline GitHub test checks the effective account for the artwork and review. **Instagram delivery → check** separately verifies the token against Instagram.
 
 After authorized integration, allow Actions to write queue commits on the default branch. Restrict write access to trusted maintainers. Use **Instagram delivery → Run workflow**. Manual modes never publish.
 

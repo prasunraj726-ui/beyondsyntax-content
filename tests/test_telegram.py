@@ -262,6 +262,25 @@ class DailyTests(TestCase):
             self.assertFalse(may_publish(former, self.at(19)))
             self.assertEqual(day_one.checked_post()["review"], fresh["nonce"])
 
+    def test_retired_account_cannot_receive_cognisyntax_post(self):
+        with patch.dict(os.environ, BS_INSTAGRAM_HANDLE="@beyondsyntaxandaibyrini"):
+            self.approve_launch()
+            approved = day_one.checked_post()
+            with patch.object(day_one, "now", return_value=self.at(19)), patch.object(day_one, "Instagram") as client:
+                ig = client.return_value
+                ig.me.return_value = {"username": "beyondsyntaxandaibyrini"}
+                with self.assertRaisesRegex(ValueError, "Unexpected Instagram account"):
+                    day_one.deliver()
+                ig.prepare_carousel.assert_not_called()
+                ig.publish_prepared.assert_not_called()
+                os.environ["BS_INSTAGRAM_HANDLE"] = "@cogni_syntax"
+                self.assertEqual(day_one.checked_post(), approved)
+                ig.me.return_value = {"username": "cogni_syntax"}
+                ig.prepare_carousel.return_value = "prepared"
+                ig.publish_prepared.return_value = {"media_id": "fake"}
+                day_one.deliver()
+                ig.publish_prepared.assert_called_once_with("prepared")
+
     def test_rebrand_preserves_uncertain_delivery(self):
         self.approve_launch()
         queue.save([dict(queue.load()[0], status="uncertain")])

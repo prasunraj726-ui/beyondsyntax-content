@@ -16,5 +16,17 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-post.txt
+      - name: Verify Cognisyntax artwork and Instagram destination
+        if: github.repository == 'prasunraj726-ui/beyondsyntax-content' && github.ref == 'refs/heads/main'
+        env:
+          BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE }}
+        run: |
+          python - <<'PY'
+          from agent.daily_review import settings
+          from agent.dsa.blocks import BRAND
+          if settings() != "cogni_syntax" or BRAND["handle"] != "@cogni_syntax" or BRAND["name"] != "Cognisyntax":
+              raise SystemExit("Check BS_INSTAGRAM_HANDLE and Cognisyntax artwork before delivery")
+          print("Cognisyntax review and artwork target @cogni_syntax")
+          PY
       - run: python -m unittest discover -s tests -v
       - run: python run.py ig queue
