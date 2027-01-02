@@ -1,0 +1,71 @@
+name: Recover Telegram review
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/recover-review.yml]
+permissions:
+  contents: write
+concurrency:
+  group: instagram-posting
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main' && vars.BS_TELEGRAM_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      BS_TELEGRAM_ENABLED: ${{ vars.BS_TELEGRAM_ENABLED }}
+      BS_INSTAGRAM_HANDLE: ${{ vars.BS_INSTAGRAM_HANDLE }}
+      BS_LIVE: 'false'
+      BS_TIMEZONE: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-post.txt
+      - name: Prepare review
+        run: |
+          pip install -r requirements-post.txt
+          git config user.name "beyondsyntax-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Send today's missing preview and save any pending decision
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: |
+          python -m agent.daily_review daily
+          bash .github/save-review.sh
+      - name: Verify private delivery and check for a response
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: |
+          python -u - <<'PY'
+          import os, subprocess, sys, time
+          from datetime import datetime
+          from agent.daily_review import IST, read_state, reviewers
+          token = os.environ["TELEGRAM_BOT_TOKEN"]
+          def invoke(mode):
+              subprocess.run([sys.executable, "-m", "agent.daily_review", mode], check=True)
+              subprocess.run(["bash", ".github/save-review.sh"], check=True)
+          for i in range(25):
+              s = read_state(token).get("daily", {})
+              if s.get("date") != str(datetime.now(IST).date()):
+                  raise SystemExit("No review for today")
+              if s["status"] in ("pending", "editing", "approved"):
+                  if not all(s.get("messages", {}).get(str(uid)) for uid in reviewers()):
+                      raise SystemExit("Incomplete review delivery")
+                  if not i:
+                      print("Telegram accepted the review for all configured reviewers")
+              if s["status"] not in ("pending", "editing"):
+                  invoke("notify")
+                  break
+              if i < 24:
+                  time.sleep(15)
+                  invoke("daily")
+          PY
