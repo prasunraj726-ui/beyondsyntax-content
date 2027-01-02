@@ -19,5 +19,23 @@
     "published_at": "2027-01-01T19:00:08.438350+05:30",
     "media_id": "18132618376667875",
     "permalink": "https://www.instagram.com/p/Dhp5HXTEk-l/"
+  },
+  {
+    "id": "002-dsa150:daily",
+    "episode": "002-dsa150",
+    "order": 0,
+    "images": [
+      "publish/002-dsa150/daily/slide_01.jpg",
+      "publish/002-dsa150/daily/slide_02.jpg",
+      "publish/002-dsa150/daily/slide_03.jpg",
+      "publish/002-dsa150/daily/slide_04.jpg",
+      "publish/002-dsa150/daily/slide_05.jpg"
+    ],
+    "caption": "Day 2/150 · Your seat is missing\n\nCheck 500 unsorted names for yours. Your friend took one check. Can you promise the same speed?\n\nWrite a prediction and rate your confidence before you swipe.\n\nPractice · Write pseudocode. Give a test where the obvious shortcut fails.\n\nFrom memory, explain the key decision from these days — 1.\n\nTomorrow · Ten questions to win\n\n#Cognisyntax #150DaysOfDSA #CodingInterview #ProblemSolving",
+    "scheduled_at": "2027-01-02T19:00:00+05:30",
+    "status": "pending",
+    "approved_by": "Telegram reviewer",
+    "review": "40ee21a55de014de4784761a",
+    "digest": "ff18e6d6f7854652122b95db1d3541252b7ec0f61fcc3b3014ceb0daacc5a5ae"
   }
 ]
