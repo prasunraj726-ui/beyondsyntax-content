@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: "*/5 3-14 * * *"
     - cron: "3,18,33,48 0-2,15-23 * * *"
+  workflow_run:
+    workflows: ["Cognisyntax backup timer"]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
     inputs:
       mode:
@@ -17,7 +21,15 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deliver:
-    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.BS_LIVE == 'true' || vars.BS_TELEGRAM_ENABLED == 'true')
+    if: >-
+      github.ref_name == github.event.repository.default_branch &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'schedule' && (vars.BS_LIVE == 'true' || vars.BS_TELEGRAM_ENABLED == 'true')) ||
+       (github.event_name == 'workflow_run' && vars.BS_TELEGRAM_ENABLED == 'true' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'push')))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -57,15 +69,21 @@ jobs:
           python -m agent.daily_review "$MODE"
           bash .github/save-review.sh
       - name: Read decisions and save approved assets
-        if: vars.BS_TELEGRAM_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.mode == 'poll')
+        if: vars.BS_TELEGRAM_ENABLED == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || inputs.mode == 'poll')
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
         run: |
           python -m agent.daily_review daily
           bash .github/save-review.sh
+      - name: Keep the final three minutes open for Telegram decisions
+        if: github.event_name == 'workflow_run' && vars.BS_TELEGRAM_ENABLED == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}
+        run: python -m agent.review_window
       - name: Deliver approved posts only
-        if: github.event_name == 'schedule' && vars.BS_LIVE == 'true'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.BS_LIVE == 'true'
         env:
           BS_CHECKPOINT: git
           BS_LIVE: 'true'
@@ -76,7 +94,7 @@ jobs:
           export BS_IMAGE_BASE_URL="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)"
           python run.py ig publish-due
       - name: Confirm receipt or publication
-        if: vars.BS_TELEGRAM_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.mode == 'poll')
+        if: vars.BS_TELEGRAM_ENABLED == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || inputs.mode == 'poll')
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_REVIEWER_IDS: ${{ secrets.TELEGRAM_REVIEWER_IDS }}

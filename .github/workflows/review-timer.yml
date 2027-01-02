@@ -1,0 +1,40 @@
+name: Cognisyntax backup timer
+on:
+  schedule:
+    # Start ahead of each window. A late start releases the check immediately.
+    - cron: '17 2 * * *'
+    - cron: '17 12 * * *'
+  push:
+    branches: [main]
+    paths: [.github/workflows/review-timer.yml]
+permissions: {}
+jobs:
+  wait:
+    if: >-
+      github.repository == 'prasunraj726-ui/beyondsyntax-content' &&
+      vars.BS_TELEGRAM_ENABLED == 'true' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'push' && startsWith(github.event.head_commit.timestamp, '2027-01-02')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 290
+    steps:
+      - name: Wait for the review or evening decision window without holding the posting lock
+        env:
+          SLOT: ${{ github.event.schedule || 'jan2' }}
+        run: |
+          python3 - <<'PY'
+          import os, time
+          from datetime import date, datetime, timedelta, timezone
+          ist = timezone(timedelta(hours=5, minutes=30))
+          now = datetime.now(ist)
+          slot = os.environ["SLOT"]
+          if not date(2027, 1, 2) <= now.date() <= date(2027, 5, 30):
+              raise SystemExit(0)
+          if slot == 'jan2' and now.date() != date(2027, 1, 2):
+              raise SystemExit("Expired one-time recovery")
+          hour, minute = {'17 2 * * *': (9, 5), '17 12 * * *': (18, 57), 'jan2': (18, 57)}[slot]
+          target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+          print("Next check", target.isoformat(), flush=True)
+          while (seconds := (target - datetime.now(ist)).total_seconds()) > 0:
+              time.sleep(min(seconds, 60))
+          PY
